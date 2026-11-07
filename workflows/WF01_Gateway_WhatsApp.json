@@ -1,0 +1,178 @@
+{
+  "name": "WF01_Gateway_WhatsApp",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "evolution-messages",
+        "options": {}
+      },
+      "id": "node-webhook-evolution",
+      "name": "Webhook - Receber Mensagem Evolution",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1.1,
+      "position": [
+        260,
+        300
+      ],
+      "webhookId": "evolution-messages"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\n\n// Ignora mensagens enviadas pelo proprio bot ou se nao for evento de mensagem\nif (!body.data || body.data.key?.fromMe) {\n  return [];\n}\n\n// Ignora mensagens de grupo\nconst remoteJid = body.data.key?.remoteJid || '';\nif (remoteJid.includes('@g.us') || remoteJid.includes('status@broadcast')) {\n  return [];\n}\n\n// Extrai texto dependendo do tipo da mensagem\nconst msgData = body.data.message || {};\nconst text = msgData.conversation || \n             msgData.extendedTextMessage?.text || \n             msgData.buttonsResponseMessage?.selectedButtonId || \n             msgData.listResponseMessage?.singleSelectReply?.selectedRowId || \n             '';\n\nconst phone = remoteJid.split('@')[0];\nconst pushName = body.data.pushName || 'Contato';\n\nreturn [{\n  json: {\n    remoteJid: remoteJid,\n    phone: phone,\n    contactName: pushName,\n    messageText: text.trim(),\n    messageType: body.data.messageType || 'conversation',\n    timestamp: body.data.messageTimestamp || Math.floor(Date.now() / 1000),\n    isFromMe: false\n  }\n}];"
+      },
+      "id": "node-code-normalizar",
+      "name": "Code - Normalizar Dados do Contato",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.messageText }}",
+              "operation": "isNotEmpty"
+            }
+          ]
+        }
+      },
+      "id": "node-if-mensagem-valida",
+      "name": "If - Mensagem Valida",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        700,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "SUB_WORKFLOW_TRIAGEM_ID",
+        "options": {}
+      },
+      "id": "node-execute-triagem",
+      "name": "Execute Workflow - Chamar Triagem",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        940,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://evolution_api:8080/message/sendText/bugware_atendimento",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "B6D711FCDE4D4FD5936544120E713976"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"number\": \"{{ $json.phone }}\",\n  \"options\": {\n    \"delay\": 1200,\n    \"presence\": \"composing\"\n  },\n  \"textMessage\": {\n    \"text\": \"{{ $json.responseText }}\"\n  }\n}",
+        "options": {}
+      },
+      "id": "node-http-send-evolution",
+      "name": "HTTP - Enviar Mensagem Evolution",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1180,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## WF01 - GATEWAY WHATSAPP\nEste workflow recebe o payload bruto da Evolution API, filtra msgs do proprio bot/grupos, normaliza os dados e chama o fluxo de triagem.",
+        "height": 260,
+        "width": 380,
+        "color": 4
+      },
+      "id": "sticky-recebimento",
+      "name": "Sticky Note - Recebimento",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        220,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## INTEGRAÇÃO COM TRIAGEM E RESPOSTA\nChama o sub-workflow do Aluno 2 e envia a resposta de volta ao WhatsApp do cliente.",
+        "height": 260,
+        "width": 420,
+        "color": 6
+      },
+      "id": "sticky-triagem",
+      "name": "Sticky Note - Triagem e Resposta",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        900,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook - Receber Mensagem Evolution": {
+      "main": [
+        [
+          {
+            "node": "Code - Normalizar Dados do Contato",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Normalizar Dados do Contato": {
+      "main": [
+        [
+          {
+            "node": "If - Mensagem Valida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - Mensagem Valida": {
+      "main": [
+        [
+          {
+            "node": "Execute Workflow - Chamar Triagem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Workflow - Chamar Triagem": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Enviar Mensagem Evolution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {}
+}
