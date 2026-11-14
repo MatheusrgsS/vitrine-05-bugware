@@ -60,6 +60,11 @@ services:
       - DEL_INSTANCE=false
       - CACHE_REDIS_ENABLED=false
       - CACHE_LOCAL_ENABLED=true
+      - DATABASE_SAVE_DATA_INSTANCE=true
+      - DATABASE_SAVE_DATA_CHATS=false
+      - DATABASE_SAVE_DATA_CONTACTS=false
+      - DATABASE_SAVE_DATA_MESSAGES=false
+      - DATABASE_SAVE_MESSAGE_UPDATE=false
     volumes:
       - evolution_instances:/evolution/instances
     networks:

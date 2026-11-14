@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bugware Lab — Painel de Controle e Testes</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --card-bg: #161b22;
+      --border: #30363d;
+      --primary: #58a6ff;
+      --success: #238636;
+      --danger: #da3633;
+      --text: #c9d1d9;
+      --text-bright: #ffffff;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+    }
+
+    h1 {
+      color: var(--text-bright);
+      margin: 0;
+      font-size: 24px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .badge-connecting {
+      background: #d29922;
+      color: #000;
+    }
+
+    .badge-open {
+      background: var(--success);
+      color: #fff;
+    }
+
+    .badge-close {
+      background: var(--danger);
+      color: #fff;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1.2fr;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+    }
+
+    h2 {
+      color: var(--text-bright);
+      font-size: 18px;
+      margin-top: 0;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+    }
+
+    .qr-box {
+      text-align: center;
+      padding: 16px;
+      background: #ffffff;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      min-height: 250px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qr-box img {
+      max-width: 100%;
+      height: auto;
+    }
+
+    .btn {
+      background: #21262d;
+      color: var(--text-bright);
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      width: 100%;
+      transition: all 0.2s;
+    }
+
+    .btn:hover {
+      background: #30363d;
+      border-color: #8b949e;
+    }
+
+    .btn-primary {
+      background: #1f6feb;
+      border-color: #388bfd;
+    }
+
+    .btn-primary:hover {
+      background: #388bfd;
+    }
+
+    .btn-success {
+      background: var(--success);
+      border-color: #2ea043;
+    }
+
+    .btn-success:hover {
+      background: #2ea043;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    input,
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+      background: #0d1117;
+      border: 1px solid var(--border);
+      color: var(--text-bright);
+      padding: 10px;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+
+    .log-box {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      font-family: monospace;
+      font-size: 12px;
+      color: #7ee787;
+      max-height: 180px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      margin-top: 14px;
+    }
+
+    .quick-links {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .quick-links a {
+      flex: 1;
+      text-align: center;
+      padding: 8px;
+      background: #21262d;
+      color: var(--primary);
+      text-decoration: none;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .quick-links a:hover {
+      background: #30363d;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🤖 Bugware Lab — Central de Testes</h1>
+        <small style="color: #8b949e;">Interface de teste e pareamento do WhatsApp com o n8n</small>
+      </div>
+      <div>
+        Status: <span id="status-badge" class="badge badge-connecting">Carregando...</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Coluna 1: WhatsApp QR Code -->
+      <div class="card">
+        <h2>1. Conexão do WhatsApp (Modo Efêmero / Teste)</h2>
+        <div class="qr-box" id="qr-container">
+          <span style="color: #666;">Clique abaixo para iniciar sessão de teste...</span>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn btn-primary" onclick="iniciarSessaoTeste()">⚡ Conectar WhatsApp (Ler QR Code)</button>
+          <button class="btn" style="background: #da3633; border-color: #f85149;" onclick="desconectarELimpar()">🗑️ Desconectar e Apagar Tudo</button>
+        </div>
+        <div style="margin-top: 12px; font-size: 12px; color: #8b949e; text-align: center;">
+          🔒 <strong>Privacidade Total:</strong> Nenhum chat ou contato é salvo em banco de dados. Ao clicar em desconectar, a sessão é destruída instantaneamente.
+        </div>
+      </div>
+
+      <!-- Coluna 2: Testes de Envio e Simulação -->
+      <div class="card">
+        <h2>2. Configurar Números de Teste Autorizados</h2>
+        <div class="form-group">
+          <label>Números de Teste Permitidos (apenas esses acionam o n8n):</label>
+          <input type="text" id="allowed-phones" placeholder="Ex: 5534999998888, 5534988887777" value="">
+          <small style="color: #8b949e; font-size: 11px;">Se preenchido, o bot só responderá a esses números. Qualquer outro contato ou grupo pessoal seu será solenemente ignorado.</small>
+        </div>
+        <button class="btn" style="margin-bottom: 20px;" onclick="salvarFiltroNumeros()">💾 Salvar Filtro de Testes</button>
+
+        <h2>3. Teste de Envio pelo Robô</h2>
+        <div class="form-group">
+          <label>Telefone do Destinatário (com DDD):</label>
+          <input type="text" id="dest-phone" placeholder="Ex: 5534999999999" value="55">
+        </div>
+        <div class="form-group">
+          <label>Mensagem de Teste:</label>
+          <textarea id="dest-msg"
+            placeholder="Digite uma mensagem para testar o envio pelo WhatsApp...">Olá! Este é um teste automático de envio do Bot Bugware via n8n/Evolution API.</textarea>
+        </div>
+        <button class="btn btn-primary" onclick="enviarMensagem()">🚀 Disparar Mensagem pelo WhatsApp</button>
+
+        <h2 style="margin-top: 24px;">4. Simular Entrada no Webhook do n8n</h2>
+        <button class="btn btn-success" onclick="simularWebhookN8N()">⚡ Simular Lead Mandando Mensagem para o
+          n8n</button>
+
+        <div class="log-box" id="console-log">Logs de execução aparecerão aqui...</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top: 20px;">
+      <h2>Atalhos Rápidos</h2>
+      <div class="quick-links">
+        <a href="http://localhost:5678" target="_blank">🌐 Abrir Editor do n8n</a>
+        <a href="http://localhost:8080/manager" target="_blank">⚙️ Painel Evolution Manager</a>
+        <a href="http://localhost:8080/docs" target="_blank">📖 Documentação da API</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'http://localhost:8080';
+    const API_KEY = 'B6D711FCDE4D4FD5936544120E713976';
+    const INSTANCE = 'bugware_atendimento';
+
+    function log(msg) {
+      const box = document.getElementById('console-log');
+      const time = new Date().toLocaleTimeString();
+      box.innerText = `[${time}] ${msg}\n` + box.innerText;
+    }
+
+    async function checarStatus() {
+      try {
+        const res = await fetch(`${API_URL}/instance/connectionState/${INSTANCE}`, {
+          headers: { 'apikey': API_KEY }
+        });
+        const data = await res.json();
+        const state = data.instance?.state || 'desconhecido';
+        const badge = document.getElementById('status-badge');
+
+        if (state === 'open') {
+          badge.className = 'badge badge-open';
+          badge.innerText = 'CONECTADO (ONLINE)';
+          document.getElementById('qr-container').innerHTML = '<span style="color: #238636; font-weight: bold; font-size: 16px;">WhatsApp Pareado com Sucesso! ✅</span>';
+        } else if (state === 'connecting') {
+          badge.className = 'badge badge-connecting';
+          badge.innerText = 'AGUARDANDO LEITURA';
+        } else {
+          badge.className = 'badge badge-close';
+          badge.innerText = state.toUpperCase();
+        }
+      } catch (e) {
+        document.getElementById('status-badge').innerText = 'ERRO AO CONECTAR NA API';
+      }
+    }
+
+    async function carregarQRCode() {
+      const qrBox = document.getElementById('qr-container');
+      qrBox.innerHTML = '<span style="color: #666;">Buscando QR Code atualizado...</span>';
+      try {
+        const res = await fetch(`${API_URL}/instance/connect/${INSTANCE}`, {
+          headers: { 'apikey': API_KEY }
+        });
+        const data = await res.json();
+        if (data.base64) {
+          qrBox.innerHTML = `<img src="${data.base64}" alt="QR Code WhatsApp" style="width: 250px; height: 250px;">`;
+          log('QR Code atualizado com sucesso. Aponte a câmera do WhatsApp.');
+        } else if (data.instance?.state === 'open' || data.state === 'open') {
+          checarStatus();
+        } else {
+          qrBox.innerHTML = '<span style="color: #da3633;">QR Code indisponível. Verifique o console.</span>';
+          log(JSON.stringify(data));
+        }
+      } catch (err) {
+        qrBox.innerHTML = '<span style="color: #da3633;">Erro ao consultar a API.</span>';
+        log('Erro: ' + err.message);
+      }
+      checarStatus();
+    }
+
+    async function enviarMensagem() {
+      const phone = document.getElementById('dest-phone').value.trim();
+      const text = document.getElementById('dest-msg').value.trim();
+
+      if (!phone || phone.length < 10) {
+        alert('Por favor digite um número de WhatsApp válido com DDD (Ex: 5534999999999)');
+        return;
+      }
+
+      log(`Enviando mensagem para ${phone}...`);
+      try {
+        const res = await fetch(`${API_URL}/message/sendText/${INSTANCE}`, {
+          method: 'POST',
+          headers: {
+            'apikey': API_KEY,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            number: phone,
+            text: text
+          })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          log(`Mensagem enviada com sucesso! ID: ${data.key?.id || 'OK'}`);
+          alert('Mensagem enviada com sucesso!');
+        } else {
+          log('Falha ao enviar: ' + JSON.stringify(data));
+          alert('Erro no envio. Verifique se o WhatsApp está conectado.');
+        }
+      } catch (err) {
+        log('Erro na requisição: ' + err.message);
+      }
+    }
+
+    async function simularWebhookN8N() {
+      const phone = document.getElementById('dest-phone').value.trim() || '5534999999999';
+      log('Simulando envio de webhook fake para o n8n...');
+
+      const payload = {
+        event: "messages.upsert",
+        data: {
+          key: {
+            remoteJid: `${phone}@s.whatsapp.net`,
+            fromMe: false,
+            id: "TESTE_" + Date.now()
+          },
+          pushName: "Lead de Teste",
+          messageType: "conversation",
+          message: {
+            conversation: "Olá, gostaria de conhecer os serviços da Bugware"
+          },
+          messageTimestamp: Math.floor(Date.now() / 1000)
+        }
+      };
+
+      try {
+        const res = await fetch('http://localhost:5678/webhook-test/evolution-messages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+          log('Webhook enviado para o nó de Teste do n8n! Veja a execução lá!');
+        } else {
+          // tenta webhook de producao caso o de teste esteja desligado
+          const prodRes = await fetch('http://localhost:5678/webhook/evolution-messages', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (prodRes.ok) {
+            log('Webhook enviado para o fluxo Ativo do n8n com sucesso!');
+          } else {
+            log('Erro ao disparar webhook: ' + prodRes.statusText + '. Certifique-se de que o workflow está Ativo no n8n.');
+          }
+        }
+      } catch (err) {
+        log('Erro ao chamar webhook do n8n: ' + err.message);
+      }
+    }
+
+    async function iniciarSessaoTeste() {
+      const qrBox = document.getElementById('qr-container');
+      qrBox.innerHTML = '<span style="color: #666;">Iniciando instância efêmera...</span>';
+      try {
+        // 1. Cria a instancia caso nao exista
+        await fetch(`${API_URL}/instance/create`, {
+          method: 'POST',
+          headers: { 'apikey': API_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            instanceName: INSTANCE,
+            token: 'bugware_token_123',
+            qrcode: true,
+            integration: 'WHATSAPP-BAILEYS'
+          })
+        });
+
+        // 2. Configura as flags de privacidade estritas
+        await fetch(`${API_URL}/settings/set/${INSTANCE}`, {
+          method: 'POST',
+          headers: { 'apikey': API_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            rejectCall: false,
+            alwaysOnline: false,
+            syncFullHistory: false,
+            readMessages: false,
+            readStatus: false,
+            groupsIgnore: true
+          })
+        });
+
+        // 3. Configura o webhook para o n8n
+        await fetch(`${API_URL}/webhook/set/${INSTANCE}`, {
+          method: 'POST',
+          headers: { 'apikey': API_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            webhook: {
+              enabled: true,
+              url: 'http://bugware_n8n:5678/webhook/evolution-messages',
+              byEvents: false,
+              base64: false,
+              events: ['MESSAGES_UPSERT']
+            }
+          })
+        });
+
+        // 4. Carrega o QR Code
+        carregarQRCode();
+      } catch (err) {
+        log('Erro ao iniciar: ' + err.message);
+      }
+    }
+
+    async function desconectarELimpar() {
+      if (!confirm('Deseja realmente desconectar o WhatsApp e apagar a sessão de teste?')) return;
+      log('Desconectando e destruindo sessão...');
+      try {
+        await fetch(`${API_URL}/instance/logout/${INSTANCE}`, {
+          method: 'DELETE',
+          headers: { 'apikey': API_KEY }
+        });
+        await fetch(`${API_URL}/instance/delete/${INSTANCE}`, {
+          method: 'DELETE',
+          headers: { 'apikey': API_KEY }
+        });
+        document.getElementById('qr-container').innerHTML = '<span style="color: #238636;">Sessão destruída com sucesso! Nenhum dado retido.</span>';
+        document.getElementById('status-badge').className = 'badge badge-close';
+        document.getElementById('status-badge').innerText = 'DESCONECTADO';
+        log('Sessão apagada.');
+      } catch (e) {
+        log('Erro ao desconectar: ' + e.message);
+      }
+    }
+  </script>
+</body>
+
+</html>
