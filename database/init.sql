@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS public.leads (
     id SERIAL PRIMARY KEY,
     nome VARCHAR(150) NOT NULL,
     telefone VARCHAR(30) NOT NULL,
-    empresa VARCHAR(150),
+    empresa VARCHAR(150) NOT NULL,
     interesse VARCHAR(100) NOT NULL, -- Site, Sistema, Automação, App, Outros
     status_atendimento VARCHAR(50) DEFAULT 'QUALIFICADO', -- QUALIFICADO, EM_CONTATO, FECHADO, PERDIDO
     data_hora TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
