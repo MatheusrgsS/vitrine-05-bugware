@@ -1,0 +1,399 @@
+{
+  "name": "WF02_Atendimento_Triagem",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "wf02-trigger",
+      "name": "Trigger - Receber Mensagem do Gateway",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "cond-1",
+                    "leftValue": "={{ $json.messageText.trim() }}",
+                    "rightValue": "1",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "1 - Conhecer Serviços"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "cond-2",
+                    "leftValue": "={{ $json.messageText.trim() }}",
+                    "rightValue": "2",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "2 - Dúvidas Frequentes"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "cond-3",
+                    "leftValue": "={{ $json.messageText.trim() }}",
+                    "rightValue": "3",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "3 - Falar com Especialista"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "wf02-switch",
+      "name": "Switch - Escolher Opção do Menu",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        520,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf02-set1-a",
+              "name": "responseText",
+              "value": "Perfeito! 😀 Vamos começar pelo seu atendimento.\nPara indicar os serviços certos, preciso de algumas informações rápidas. (Fluxo de coleta de dados: tarefa B2, em construção)",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf02-set1",
+      "name": "Set - Resposta Conhecer Serviços",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        860,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf02-set2-a",
+              "name": "responseText",
+              "value": "Claro! 😊 Em breve você poderá escolher uma dúvida frequente por aqui. (Fluxo de FAQ: tarefa B4, em construção)\n\nDigite 0 para voltar ao menu.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf02-set2",
+      "name": "Set - Resposta Dúvidas Frequentes",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        860,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf02-set3-a",
+              "name": "responseText",
+              "value": "Certo! 👍 Vou encaminhar você para um de nossos especialistas. Em breve entraremos em contato por aqui.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf02-set3",
+      "name": "Set - Resposta Falar com Especialista",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        860,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf02-set4-a",
+              "name": "responseText",
+              "value": "=Olá, {{ $json.contactName }}! 👋 Bem-vindo(a) à Bugware.\nPara continuar, responda com o número de uma das opções:\n\n1️⃣ Conhecer nossos serviços\n2️⃣ Dúvidas frequentes\n3️⃣ Falar com um especialista",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf02-set4",
+      "name": "Set - Resposta Menu Inicial ou Opção Inválida",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        860,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ret-1",
+              "name": "action",
+              "value": "send_message",
+              "type": "string"
+            },
+            {
+              "id": "ret-2",
+              "name": "recipient",
+              "value": "={{ $json.remoteJid }}",
+              "type": "string"
+            },
+            {
+              "id": "ret-3",
+              "name": "text",
+              "value": "={{ $json.responseText }}",
+              "type": "string"
+            },
+            {
+              "id": "ret-4",
+              "name": "mediaUrl",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "wf02-ret",
+      "name": "Set - Montar Retorno ao Gateway",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1220,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## ENTRADA\nRecebe a mensagem normalizada vinda do WF01 (Gateway).",
+        "height": 240,
+        "width": 260,
+        "color": 5
+      },
+      "id": "wf02-sticky-entrada",
+      "name": "Sticky Note - Entrada",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        250
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## REGRAS DO MENU (B1)\nO Switch decide o caminho conforme a opção digitada (1, 2 ou 3). Cada caminho monta a resposta e o retorno segue para o WF01.",
+        "height": 560,
+        "width": 800,
+        "color": 1
+      },
+      "id": "wf02-sticky-regras",
+      "name": "Sticky Note - Regras do Menu",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        480,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## OPÇÃO INVÁLIDA / PRIMEIRO CONTATO\nQualquer mensagem fora de 1, 2 ou 3 recebe a orientação e o menu de novo.",
+        "height": 200,
+        "width": 800,
+        "color": 3
+      },
+      "id": "wf02-sticky-invalida",
+      "name": "Sticky Note - Opção Inválida",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        480,
+        610
+      ]
+    }
+  ],
+  "connections": {
+    "Trigger - Receber Mensagem do Gateway": {
+      "main": [
+        [
+          {
+            "node": "Switch - Escolher Opção do Menu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch - Escolher Opção do Menu": {
+      "main": [
+        [
+          {
+            "node": "Set - Resposta Conhecer Serviços",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set - Resposta Dúvidas Frequentes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set - Resposta Falar com Especialista",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set - Resposta Menu Inicial ou Opção Inválida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set - Resposta Conhecer Serviços": {
+      "main": [
+        [
+          {
+            "node": "Set - Montar Retorno ao Gateway",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set - Resposta Dúvidas Frequentes": {
+      "main": [
+        [
+          {
+            "node": "Set - Montar Retorno ao Gateway",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set - Resposta Falar com Especialista": {
+      "main": [
+        [
+          {
+            "node": "Set - Montar Retorno ao Gateway",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set - Resposta Menu Inicial ou Opção Inválida": {
+      "main": [
+        [
+          {
+            "node": "Set - Montar Retorno ao Gateway",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {
+    "Trigger - Receber Mensagem do Gateway": [
+      {
+        "json": {
+          "remoteJid": "5534999999999@s.whatsapp.net",
+          "phone": "5534999999999",
+          "contactName": "João da Silva",
+          "messageText": "oi",
+          "messageType": "conversation",
+          "timestamp": 1730950000,
+          "isFromMe": false
+        }
+      }
+    ]
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
