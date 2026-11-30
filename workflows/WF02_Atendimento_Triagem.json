@@ -144,18 +144,22 @@
     },
     {
       "parameters": {
-        "workflowId": "WF03_PERSISTENCIA_ID",
+        "method": "POST",
+        "url": "http://localhost:5678/webhook/lead",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ nome: $json.nome, telefone: $json.telefone, empresa: $json.empresa, interesse: $json.interesse }) }}",
         "options": {}
       },
       "id": "wf02-exec",
-      "name": "Execute Workflow - Enviar Lead para Persistência",
-      "type": "n8n-nodes-base.executeWorkflow",
-      "typeVersion": 1,
+      "name": "HTTP - Enviar Lead para Persistência",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         1800,
         240
       ],
-      "disabled": true
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -358,14 +362,14 @@
       "main": [
         [
           {
-            "node": "Execute Workflow - Enviar Lead para Persistência",
+            "node": "HTTP - Enviar Lead para Persistência",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Execute Workflow - Enviar Lead para Persistência": {
+    "HTTP - Enviar Lead para Persistência": {
       "main": [
         [
           {
