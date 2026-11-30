@@ -1,0 +1,810 @@
+{
+  "name": "WF03_Persistencia_Comercial",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Recebe lead (POST)\n\n\n\n\n\n\n\n\n\n\n\n\nOs dados são recebidos no interior de `body`.\n\nA Test URL só funciona apenas enquanto o n8n está escutando um teste. Já a Production URL exige o workflow ativo.",
+        "height": 496,
+        "width": 256,
+        "color": "#407ED6"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -432,
+        -96
+      ],
+      "typeVersion": 1,
+      "id": "77f86381-d160-4ad9-960e-27d06a7caedd",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## Padroniza a Entrada\n\n\n\n\n\n\n\n\n\n\n\n\nRemove os dados do interior de 'body' e deixa quatro campos na raiz (fora de 'body'): 'nome', 'telefone', 'empresa' e 'interesse'.\n\nSe o formato de entrada mudar, só este nó muda. Limpezas futuras (por exemplo: espaços, '@s.whatsapp.net') entram aqui.",
+        "height": 496,
+        "width": 256,
+        "color": "#FFB74F"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -160,
+        -96
+      ],
+      "typeVersion": 1,
+      "id": "2ca58d3d-551d-4348-aea4-021a8bb94054",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Insere lead no Banco\n\n\n\n\n\n\n\n\n\nNão enviar 'id', 'status_atendimento' ou 'data_hora', já que o Banco ('public.leads') os preenche automaticamente.\n\nO horário é armazenado em UTC.\n\nSe a gravação falhar, o nó 'Checar Gravação do Lead' desvia para o Tratamento de Falhas. ",
+        "height": 384,
+        "width": 262,
+        "color": "#4DC98C"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        416,
+        -304
+      ],
+      "typeVersion": 1,
+      "id": "ce490813-3b9e-43e3-8897-628d4ca66d89",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "## Gravação de leads\n\n- **O que faz:** recebe um lead qualificado por webhook e o salva na tabela `leads` do Postgres.\n\n- **Quem chama:** fluxo de triagem (WF02). Nos testes, a chamada é feita à mão.\n\n- **Entrada (POST, JSON):**\n{ \"nome\": \"...\", \"telefone\": \"...\", \"empresa\": \"...\", \"interesse\": \"...\" }\n\n- **Saída:** uma nova linha em `leads`. O Banco preenche automaticamente `id`, `status_atendimento` e `data_hora`.\n\n- **Sucesso:** A gravação só é bem sucedida se o Banco devolve o `id` do lead. Sem o `id`, a gravação é tratada pelo fluxo como falha no nó 'Checar Gravação do Lead'.\n\n- **Falhas:** lead recusado por validação do fluxo ou por erro do banco. Ambos os casos geram aviso por e-mail e deixam a execução marcada como falha. \n\n- **Depende de:** credencial `Postgres Vitrine`, tabela `public.leads` e credencial de e-mail.\n\n- **Responsável:** Thiago Henrique Hussar Lacerda · **Atualizado em:** 29/11/2026",
+        "height": 320,
+        "width": 672,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -624,
+        -448
+      ],
+      "typeVersion": 1,
+      "id": "2b2e390d-9347-44fe-9adc-98cd7b31f74c",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "\n\n**Como testar:**\n1. Clique em \"Listen for test event\" no nó Webhook.\n2. No PowerShell, rode o comando de teste (está no README).\n3. Confira com `SELECT * FROM leads;`\n4. Para uso real, publique o workflow e use a Production URL (/webhook/lead).",
+        "height": 208,
+        "width": 288,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -736,
+        -80
+      ],
+      "typeVersion": 1,
+      "id": "f98ce1ca-4e5e-42f1-ab45-239e2dbf6e93",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "content": "\n\n**Para implantar em outro cliente, trocar:**\n- Credencial do Postgres (host, banco e senha);\n- Tabela de destino, se mudar o nome;\n- Valores aceitos em `interesse`;\n- Destinatário do e-mail e texto da mensagem de conclusão;\n- Regras de validação (limites e padrão do telefone).",
+        "height": 208,
+        "width": 288,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        64,
+        -336
+      ],
+      "typeVersion": 1,
+      "id": "598345cc-2e5b-43f7-8fb6-7b0517aca385",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "content": "## Funcionalidades Bônus",
+        "height": 256,
+        "width": 528,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1344,
+        -608
+      ],
+      "typeVersion": 1,
+      "id": "0f2fb654-266a-4264-b104-6863437cd0e2",
+      "name": "Sticky Note6"
+    },
+    {
+      "parameters": {
+        "schema": {
+          "__rl": true,
+          "mode": "list",
+          "value": "public"
+        },
+        "table": {
+          "__rl": true,
+          "value": "leads",
+          "mode": "list",
+          "cachedResultName": "leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "nome": "={{ $json.nome }}",
+            "telefone": "={{ $json.telefone }}",
+            "empresa": "={{ $json.empresa }}",
+            "interesse": "={{ $json.interesse }}"
+          },
+          "matchingColumns": [
+            "id"
+          ],
+          "schema": [
+            {
+              "id": "id",
+              "displayName": "id",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "nome",
+              "displayName": "nome",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "telefone",
+              "displayName": "telefone",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "empresa",
+              "displayName": "empresa",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "interesse",
+              "displayName": "interesse",
+              "required": true,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status_atendimento",
+              "displayName": "status_atendimento",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "data_hora",
+              "displayName": "data_hora",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "dateTime",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        496,
+        -240
+      ],
+      "id": "5f9fdd84-aad8-474a-bc8c-ce5e56013685",
+      "name": "Salvar Lead",
+      "retryOnFail": true,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "postgres": {
+          "id": "N3CSCpAyoCvYEanp",
+          "name": "Postgres Vitrine"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d28247b9-1be6-4d38-9126-d77ae8d9775e",
+              "name": "nome",
+              "value": "={{ String($json.body.nome ?? '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "d02050c8-c3d8-4e9b-90c8-e08b6f0a8071",
+              "name": "telefone",
+              "value": "={{ String($json.body.telefone ?? '').split('@')[0].replace(/[\\s+()-]/g, '') }}",
+              "type": "string"
+            },
+            {
+              "id": "6ea1b6cd-ba65-4e73-92be-acd2abb295ce",
+              "name": "empresa",
+              "value": "={{ String($json.body.empresa ?? '').trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "c12c8d86-4574-441a-b954-accc8f4fd8a4",
+              "name": "interesse",
+              "value": "={{ String($json.body.interesse ?? '').trim() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -80,
+        0
+      ],
+      "id": "ec5b22ad-2962-4569-b959-efb94ebdf171",
+      "name": "Normalizar Campos"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -352,
+        0
+      ],
+      "id": "0f365424-a359-4a05-85b6-10b21e369ded",
+      "name": "Receber Lead",
+      "webhookId": "dd5c54a4-90ee-40b2-b69b-de21abdf395f"
+    },
+    {
+      "parameters": {
+        "content": "## Valida os Dados\n\nBarra a gravação do lead caso algum dado esteja vazio ou fora do padrão.\n\n\n\n\n\n\n\n\n\n**Regras (todas precisam passar):**\n- 'nome', 'telefone', 'empresa' e 'interesse' não vazios;\n- 'telefone' com apenas dígitos, de 10 a 15;\n- 'nome', 'empresa' e 'interesse' dentro do limite do banco (150, 150 e 100 caracteres).\n\nSaída **'true'** grava o lead; saída **'false'** registra a rejeição.\nO banco aceita textos vazios (''). Por isso, a validação é feita aqui.\n\n\n\n\n\n\n\n\n\n\n",
+        "height": 496,
+        "width": 272,
+        "color": "#FFB74F"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        112,
+        -96
+      ],
+      "typeVersion": 1,
+      "id": "121c6291-9fd1-4c79-8f54-2dd724eb9807",
+      "name": "Sticky Note7"
+    },
+    {
+      "parameters": {
+        "content": "## Mensagem ao Cliente\n\n\n\n\n\n\n\n\n\n\nMonta o texto de conclusão com o nome e o interesse do cliente.\n\nSó executa após o lead ter sido gravado.\n\nO envio pelo WhatsApp é feito pelo fluxo de comunicação (WF01 e WF02).\n\nPara outro cliente, é necessário trocar o texto do campo `mensagem_cliente`.\n",
+        "height": 384,
+        "width": 294,
+        "color": "#8E64E3"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1024,
+        -608
+      ],
+      "typeVersion": 1,
+      "id": "679074e9-8602-4c2f-93c2-60c84857d1a3",
+      "name": "Sticky Note8"
+    },
+    {
+      "parameters": {
+        "content": "## Tratamento de Falhas\nDois caminhos levam ao mesmo aviso por e-mail, entregando os campos `nome`, `telefone`, `origem` e `motivo`:\n\n&emsp; • **Rejeição:** Dados ausentes ou inválidos. Nada é gravado no banco. Origem do erro: validação do fluxo.\n&emsp; • **Erro do Banco:** O Postgres falha após as tentativas automáticas. Origem do erro: Banco de Dados.\n\n&emsp;&ensp; Para outro cliente, é necessário alterar o destinatário do e-mail.\n&emsp;&ensp;  '**Registrar Erro no Histórico**', no fim, marca a execução como falha no histórico (aba 'Executions').",
+        "height": 528,
+        "width": 800,
+        "color": "#D0253E"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1040,
+        -208
+      ],
+      "typeVersion": 1,
+      "id": "ff4ec39d-e897-4ee5-9a97-63c8d2ffe7ff",
+      "name": "Sticky Note9"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "07c621c4-5c5d-41dc-9e69-8ef761c81c7c",
+              "name": "mensagem_cliente",
+              "value": "=Obrigado, {{ $json.nome }}! Recebemos seu interesse em {{ $json.interesse }}. Um consultor da bugWare assumirá o seu atendimento em breve.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1120,
+        -544
+      ],
+      "id": "3381ea94-6660-4141-8d62-a638697e3190",
+      "name": "Elaborar Mensagem de Conclusão"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2f618038-9879-4675-9b56-00155d4d8b60",
+              "name": "nome",
+              "value": "={{ $('Normalizar Campos').item.json.nome }}",
+              "type": "string"
+            },
+            {
+              "id": "9b63ba91-1a77-4ef5-8c65-9dfc2ece57c1",
+              "name": "telefone",
+              "value": "={{ $('Normalizar Campos').item.json.telefone }}",
+              "type": "number"
+            },
+            {
+              "id": "1c410fc5-08c7-441b-86c1-812f5ad8d4d6",
+              "name": "origem",
+              "value": "Banco de Dados",
+              "type": "string"
+            },
+            {
+              "id": "880ac582-40e4-4794-8758-59d30e11c444",
+              "name": "motivo",
+              "value": "={{ $json.error?.message ?? $json.error ?? $json.message ?? 'Erro do Banco de Dados. Verifique a execução.' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1136,
+        -32
+      ],
+      "id": "43829ee3-6e10-4bf9-9747-e9cb5d7bcf25",
+      "name": "Registrar Falha de Gravação do Lead"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8c53137b-9c19-4f7f-a3aa-145b00bd36b7",
+              "name": "nome",
+              "value": "={{ $('Normalizar Campos').item.json.nome }}",
+              "type": "string"
+            },
+            {
+              "id": "4c526ea2-682a-4827-8757-bed799be311d",
+              "name": "telefone",
+              "value": "={{ $('Normalizar Campos').item.json.telefone }}",
+              "type": "string"
+            },
+            {
+              "id": "dd9e35eb-529b-4fad-bacc-d5ebaa54d1e4",
+              "name": "origem",
+              "value": "Validação do fluxo",
+              "type": "string"
+            },
+            {
+              "id": "f92f21d3-5b9b-45c2-b74b-ea162b5e0cee",
+              "name": "motivo",
+              "value": "=Campos ausentes ou inválidos: {{ [!$json.nome && 'nome', !$json.empresa && 'empresa', !$json.interesse && 'interesse', !/^\\d{10,15}$/.test($json.telefone) && 'telefone'].filter(Boolean).join(', ') || 'tamanho acima do limite' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1136,
+        144
+      ],
+      "id": "bf2aa8b9-53ef-4a1d-beab-8d7bca70d692",
+      "name": "Registrar Rejeição de Lead Inválido"
+    },
+    {
+      "parameters": {
+        "fromEmail": "TROCAR_AQUI",
+        "toEmail": "TROCAR_AQUI",
+        "subject": "=Falha ao gravar lead: {{ $json.origem }}",
+        "html": "=Olá! Ocorreu uma falha ao tentar salvar um lead no Postgres BugWare.\n<br><br> <strong> Informações do lead: </strong>\n<br> - Nome: {{ $json.nome }}\n<br> - Telefone: {{ $json.telefone }}\n<br><br> <strong> Motivo: </strong>{{ $json.motivo }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1408,
+        48
+      ],
+      "id": "8293b4c6-3abd-43b1-9562-2eaac9a4c941",
+      "name": "Notificar Falha de Gravação do Lead",
+      "webhookId": "dc9bb855-42d9-4bf0-8ee0-e0929e3cf1c3",
+      "credentials": {
+        "smtp": {
+          "id": "yO4kD5LKJBwnHJeH",
+          "name": "SMTP Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "=thiagohhl@gmail.com",
+        "toEmail": "thiago.lacerda@estudante.iftm.edu.br",
+        "subject": "=Novo lead: {{ $('Salvar Lead').item.json.nome }}",
+        "html": "={{ $json.resumo }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1648,
+        -544
+      ],
+      "id": "fe12be09-116e-4e6d-b7b4-eb0919ec65bc",
+      "name": "Notificar Lead Qualificado",
+      "webhookId": "8b033a32-5d7f-46de-9ea3-fce11ad7cc95",
+      "credentials": {
+        "smtp": {
+          "id": "yO4kD5LKJBwnHJeH",
+          "name": "SMTP Account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5c3b9cac-0cc2-4a39-a4e5-109c51bf66e2",
+              "name": "resumo",
+              "value": "=Novo lead: {{ $('Normalizar Campos').item.json.nome }} · empresa: {{ $('Normalizar Campos').item.json.empresa }} · interesse: {{ $('Normalizar Campos').item.json.interesse }} · telefone: {{ $('Normalizar Campos').item.json.telefone }} · {{ $now.toFormat('dd/MM/yyyy HH:mm') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1440,
+        -544
+      ],
+      "id": "f73eda43-92ce-4eb3-abd4-d4454618c789",
+      "name": "Resumir lead para o Comercial"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "e7ec11b7-6b87-4636-a85f-d013595c0a83",
+              "leftValue": "={{ $json.nome }}",
+              "rightValue": "={{ $json.nome }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "56e371c5-2821-4180-84ef-e6d16aa0ebb2",
+              "leftValue": "={{ $json.telefone }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "4924ac03-7468-4e53-833e-2d5d1bddca67",
+              "leftValue": "={{ $json.empresa }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "c56beee8-11c5-4546-8cd3-cbb339dc2aae",
+              "leftValue": "={{ $json.interesse }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "0e58ba52-d124-42ab-8b6e-171d625a0ff3",
+              "leftValue": "={{ /^\\d{10,15}$/.test($json.telefone) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "af0f2965-2cab-4549-8021-c85b59d61a8b",
+              "leftValue": "={{ $json.nome.length <= 150 && $json.empresa.length <= 150 && $json.interesse.length <= 100 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        192,
+        0
+      ],
+      "id": "d855e1d3-3110-4bb0-86ee-dca890291435",
+      "name": "Validar Campos Obrigatórios"
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ $('Registrar Rejeição de Lead Inválido').isExecuted ? 'Falha na gravação de leads: lead recusado pela validação do fluxo' : 'Falha na gravação de leads: erro do Banco de Dados' }}"
+      },
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1632,
+        48
+      ],
+      "id": "8e7edb63-5093-44e8-8939-9b38770ba14b",
+      "name": "Registrar Erro no Histórico"
+    },
+    {
+      "parameters": {
+        "content": "## Confere a Gravação\n\nPermite que o fluxo siga para a mensagem ao cliente apenas se o lead foi realmente gravado.\n\n\n\n\n\n\n\n\n**Regra:** o banco devolve o 'id' da linha criada. Sem 'id', a gravação falhou.\n\n- **Saída 'true':** segue para a mensagem de conclusão;\n- **Saída 'false':** segue para o Tratamento de Falhas.\n\nPor que existe: em um erro de conexão com o Banco, o fluxo segue pelo caminho de sucesso, e o cliente &emsp;recebe a mensagem de conclusão &emsp;&emsp;&emsp;sem o lead ter sido gravado.",
+        "height": 480,
+        "width": 272,
+        "color": "#FFB74F"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        720,
+        -608
+      ],
+      "typeVersion": 1,
+      "id": "1357fb0a-62ca-4137-b8cd-71a7bb10ca91",
+      "name": "Sticky Note10"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "445cc17b-b1c1-4772-8e72-cccf61d6313e",
+              "leftValue": "={{ Number($json.id) > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        800,
+        -496
+      ],
+      "id": "383310bc-f3ac-4315-ba2c-802e6030c20d",
+      "name": "Checar Gravação do Lead"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Salvar Lead": {
+      "main": [
+        [
+          {
+            "node": "Checar Gravação do Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar Falha de Gravação do Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar Campos": {
+      "main": [
+        [
+          {
+            "node": "Validar Campos Obrigatórios",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receber Lead": {
+      "main": [
+        [
+          {
+            "node": "Normalizar Campos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Elaborar Mensagem de Conclusão": {
+      "main": [
+        [
+          {
+            "node": "Resumir lead para o Comercial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Falha de Gravação do Lead": {
+      "main": [
+        [
+          {
+            "node": "Notificar Falha de Gravação do Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Rejeição de Lead Inválido": {
+      "main": [
+        [
+          {
+            "node": "Notificar Falha de Gravação do Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumir lead para o Comercial": {
+      "main": [
+        [
+          {
+            "node": "Notificar Lead Qualificado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notificar Falha de Gravação do Lead": {
+      "main": [
+        [
+          {
+            "node": "Registrar Erro no Histórico",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar Campos Obrigatórios": {
+      "main": [
+        [
+          {
+            "node": "Salvar Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar Rejeição de Lead Inválido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Checar Gravação do Lead": {
+      "main": [
+        [
+          {
+            "node": "Elaborar Mensagem de Conclusão",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar Falha de Gravação do Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "5a01ec7a-1ab8-4b63-8c09-90532d8e014a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6ea1c04c11eed91e05e79db41ca99d5160f62c8e2f5a8c5587ed7af7a969f932"
+  },
+  "nodeGroups": [],
+  "id": "c7n17cHALM6SDo79",
+  "tags": []
+}
