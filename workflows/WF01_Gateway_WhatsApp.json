@@ -7,27 +7,27 @@
         "path": "evolution-messages",
         "options": {}
       },
-      "id": "node-webhook-evolution",
+      "id": "5b885ab1-7d7b-4e7a-b6de-6a6d43db9573",
       "name": "Webhook - Receber Mensagem Evolution",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 1.1,
       "position": [
-        260,
-        300
+        -128,
+        -112
       ],
       "webhookId": "evolution-messages"
     },
     {
       "parameters": {
-        "jsCode": "const body = $input.first().json.body || $input.first().json;\n\n// Ignora mensagens enviadas pelo proprio bot ou se nao for evento de mensagem\nif (!body.data || body.data.key?.fromMe) {\n  return [];\n}\n\n// Ignora mensagens de grupo\nconst remoteJid = body.data.key?.remoteJid || '';\nif (remoteJid.includes('@g.us') || remoteJid.includes('status@broadcast')) {\n  return [];\n}\n\n// Extrai texto dependendo do tipo da mensagem\nconst msgData = body.data.message || {};\nconst text = msgData.conversation || \n             msgData.extendedTextMessage?.text || \n             msgData.buttonsResponseMessage?.selectedButtonId || \n             msgData.listResponseMessage?.singleSelectReply?.selectedRowId || \n             '';\n\nconst phone = remoteJid.split('@')[0];\nconst pushName = body.data.pushName || 'Contato';\n\nreturn [{\n  json: {\n    remoteJid: remoteJid,\n    phone: phone,\n    contactName: pushName,\n    messageText: text.trim(),\n    messageType: body.data.messageType || 'conversation',\n    timestamp: body.data.messageTimestamp || Math.floor(Date.now() / 1000),\n    isFromMe: false\n  }\n}];"
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\n\n// Ignora mensagens enviadas pelo proprio bot ou se nao for evento de mensagem\nif (!body.data || body.data.key?.fromMe) {\n  return [];\n}\n\n// Ignora mensagens de grupo\nconst remoteJid = body.data.key?.remoteJid || '';\nif (remoteJid.includes('@g.us') || remoteJid.includes('status@broadcast')) {\n  return [];\n}\n\n// Extrai texto dependendo do tipo da mensagem\nconst msgData = body.data.message || {};\nif (msgData.reactionMessage) {\n  return [];\n}\nconst text = msgData.conversation || \n             msgData.extendedTextMessage?.text || \n             msgData.buttonsResponseMessage?.selectedButtonId || \n             msgData.listResponseMessage?.singleSelectReply?.selectedRowId || \n             '';\n\nconst phone = remoteJid.split('@')[0];\nconst pushName = body.data.pushName || 'Contato';\n\nreturn [{\n  json: {\n    remoteJid: remoteJid,\n    phone: phone,\n    contactName: pushName,\n    messageText: text.trim(),\n    messageType: body.data.messageType || 'conversation',\n    timestamp: body.data.messageTimestamp || Math.floor(Date.now() / 1000),\n    isFromMe: false\n  }\n}];"
       },
-      "id": "node-code-normalizar",
+      "id": "4556dd73-2c1b-4a90-9f80-546f24f0430c",
       "name": "Code - Normalizar Dados do Contato",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        480,
-        300
+        80,
+        -112
       ]
     },
     {
@@ -41,13 +41,13 @@
           ]
         }
       },
-      "id": "node-if-mensagem-valida",
+      "id": "d4998e3e-0779-445e-96fa-5e8d50a3cecb",
       "name": "If - Mensagem Valida",
       "type": "n8n-nodes-base.if",
       "typeVersion": 1,
       "position": [
-        700,
-        300
+        304,
+        -112
       ]
     },
     {
@@ -55,13 +55,13 @@
         "workflowId": "SUB_WORKFLOW_TRIAGEM_ID",
         "options": {}
       },
-      "id": "node-execute-triagem",
+      "id": "d78009e8-c741-44ab-9ad3-82e111f15dd1",
       "name": "Execute Workflow - Chamar Triagem",
       "type": "n8n-nodes-base.executeWorkflow",
       "typeVersion": 1,
       "position": [
-        940,
-        280
+        1184,
+        -128
       ]
     },
     {
@@ -83,16 +83,16 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"number\": \"{{ $json.phone }}\",\n  \"text\": \"{{ $json.responseText }}\"\n}",
+        "jsonBody": "={{ JSON.stringify({ number: $json.phone, text: $json.responseText }) }}",
         "options": {}
       },
-      "id": "node-http-send-evolution",
+      "id": "268abc04-444b-48e1-b78b-e3d85b9147ea",
       "name": "HTTP - Enviar Mensagem Evolution",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.1,
       "position": [
-        1180,
-        280
+        1360,
+        32
       ]
     },
     {
@@ -102,13 +102,13 @@
         "width": 380,
         "color": 4
       },
-      "id": "sticky-recebimento",
+      "id": "76b543e5-6177-43b6-9175-e5d6fedaef17",
       "name": "Sticky Note - Recebimento",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        220,
-        200
+        -160,
+        -416
       ]
     },
     {
@@ -118,16 +118,127 @@
         "width": 420,
         "color": 6
       },
-      "id": "sticky-triagem",
+      "id": "eef6e8fd-2b1f-4168-abf8-48938164917f",
       "name": "Sticky Note - Triagem e Resposta",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        900,
-        200
+        480,
+        -448
       ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "3ff78d9a-c2dc-4930-973a-1e5e65b9de7b",
+              "name": "phone",
+              "value": "={{ $json.phone }}",
+              "type": "string"
+            },
+            {
+              "id": "de9eecc2-3cbe-4f1c-96de-06df00012811",
+              "name": "responseText",
+              "value": "Olá! No momento ainda não consigo processar áudios, imagens ou arquivos. Por favor, envie sua resposta em texto.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        608,
+        32
+      ],
+      "id": "41a0c592-adca-4841-aec0-44b2cd7543bf",
+      "name": "Set - Resposta Midia Nao Suportada"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "f1879b81-4053-486a-939e-590e476c0e51",
+              "leftValue": "={{ $json.etapa_atual || '' }}",
+              "rightValue": "TRANSBORDO_HUMANO",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "7a0282fc-e9ee-4807-8052-47455a9c40b5",
+              "leftValue": "={{ ['menu', '0'].includes($('Code - Normalizar Dados do Contato').first().json.messageText.toLowerCase()) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        736,
+        -128
+      ],
+      "id": "5c41ce45-719a-408b-80fd-6e07429e84db",
+      "name": "If - Em Atendimento Humano"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $('Code - Normalizar Dados do Contato').all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        976,
+        -128
+      ],
+      "id": "44d8cda6-3b88-4830-8ab3-ac57a23dc6dc",
+      "name": "Code - Restaurar Payload Gateway"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT etapa_atual FROM public.conversas_sessao WHERE telefone = $1 LIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ $json.phone }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        512,
+        -128
+      ],
+      "id": "dce939bb-ee85-4281-85f7-f72d6bb775cb",
+      "name": "Postgres Vitrine",
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "JKD7r9c2njl4YG8D",
+          "name": "Postgres account"
+        }
+      }
     }
   ],
+  "pinData": {},
   "connections": {
     "Webhook - Receber Mensagem Evolution": {
       "main": [
@@ -155,7 +266,14 @@
       "main": [
         [
           {
-            "node": "Execute Workflow - Chamar Triagem",
+            "node": "Postgres Vitrine",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set - Resposta Midia Nao Suportada",
             "type": "main",
             "index": 0
           }
@@ -172,7 +290,64 @@
           }
         ]
       ]
+    },
+    "Set - Resposta Midia Nao Suportada": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Enviar Mensagem Evolution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - Em Atendimento Humano": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Code - Restaurar Payload Gateway",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Restaurar Payload Gateway": {
+      "main": [
+        [
+          {
+            "node": "Execute Workflow - Chamar Triagem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Vitrine": {
+      "main": [
+        [
+          {
+            "node": "If - Em Atendimento Humano",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
-  "pinData": {}
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "919ec248-b3ef-4f43-b294-407ad37a3e3e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "a66fc3a3390b645b249b4f45fa60870d101b5add5389bbbf3e61b83fcccca196"
+  },
+  "nodeGroups": [],
+  "id": "YV37XAyVVU999qSW",
+  "tags": []
 }
