@@ -16,90 +16,83 @@
     },
     {
       "parameters": {
-        "rules": {
-          "values": [
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": false,
-                  "leftValue": "",
-                  "typeValidation": "loose"
-                },
-                "conditions": [
-                  {
-                    "id": "cond-1",
-                    "leftValue": "={{ $json.messageText.trim() }}",
-                    "rightValue": "1",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "1 - Conhecer Serviços"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": false,
-                  "leftValue": "",
-                  "typeValidation": "loose"
-                },
-                "conditions": [
-                  {
-                    "id": "cond-2",
-                    "leftValue": "={{ $json.messageText.trim() }}",
-                    "rightValue": "2",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "2 - Dúvidas Frequentes"
-            },
-            {
-              "conditions": {
-                "options": {
-                  "caseSensitive": false,
-                  "leftValue": "",
-                  "typeValidation": "loose"
-                },
-                "conditions": [
-                  {
-                    "id": "cond-3",
-                    "leftValue": "={{ $json.messageText.trim() }}",
-                    "rightValue": "3",
-                    "operator": {
-                      "type": "string",
-                      "operation": "equals"
-                    }
-                  }
-                ],
-                "combinator": "and"
-              },
-              "renameOutput": true,
-              "outputKey": "3 - Falar com Especialista"
-            }
-          ]
-        },
+        "operation": "executeQuery",
+        "query": "SELECT telefone, nome_contato, etapa_atual, dados_temporarios FROM public.conversas_sessao WHERE telefone = $1 LIMIT 1;",
         "options": {
-          "fallbackOutput": "extra"
+          "queryReplacement": "={{ $json.phone }}"
         }
       },
-      "id": "wf02-switch",
-      "name": "Switch - Escolher Opção do Menu",
-      "type": "n8n-nodes-base.switch",
-      "typeVersion": 3.2,
+      "id": "wf02-consultar",
+      "name": "Postgres - Consultar Estado da Sessão",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
       "position": [
-        520,
-        340
+        500,
+        360
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const msg = $('Trigger - Receber Mensagem do Gateway').first().json;\nconst sessao = $input.first().json || {};\n\nconst norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim();\nconst texto = String(msg.messageText || '').trim();\nconst textoNorm = norm(texto);\n\nlet dados = sessao.dados_temporarios || {};\nif (typeof dados === 'string') {\n  try { dados = JSON.parse(dados); } catch (e) { dados = {}; }\n}\ndados = { ...dados };\n\nconst etapa = sessao.etapa_atual || 'SEM_SESSAO';\n\nconst MENU = '1️⃣ Conhecer nossos serviços\\n2️⃣ Dúvidas frequentes\\n3️⃣ Falar com um especialista';\nconst INTERESSES = { '1': 'Site', '2': 'Sistema', '3': 'Automação', '4': 'App', '5': 'Outros' };\nconst LISTA_INTERESSES = '1️⃣ Site\\n2️⃣ Sistema\\n3️⃣ Automação\\n4️⃣ App\\n5️⃣ Outros';\n\nlet novaEtapa = etapa === 'SEM_SESSAO' ? 'INICIO' : etapa;\nlet resposta = '';\nlet salvarLead = false;\nlet lead = null;\n\nif (textoNorm === 'menu' || textoNorm === '0') {\n  // Comando global: volta ao menu em qualquer etapa\n  novaEtapa = 'INICIO';\n  dados = {};\n  resposta = 'Tudo bem! Vamos voltar ao início. 😊\\nResponda com o número de uma opção:\\n\\n' + MENU;\n\n} else if (etapa === 'SEM_SESSAO') {\n  // Primeiro contato\n  novaEtapa = 'INICIO';\n  resposta = 'Olá, ' + msg.contactName + '! 👋 Bem-vindo(a) à Bugware.\\nComo posso ajudar? Responda com o número de uma opção:\\n\\n' + MENU;\n\n} else if (etapa === 'INICIO') {\n  if (textoNorm === '1') {\n    novaEtapa = 'AGUARDANDO_NOME';\n    resposta = 'Ótimo! 😀 Para começar, qual é o seu nome?';\n  } else if (textoNorm === '2') {\n    novaEtapa = 'INICIO';\n    resposta = 'Em breve você poderá tirar suas dúvidas frequentes por aqui. 😊 (FAQ: tarefa B4, em construção)\\n\\nDigite MENU para ver as opções.';\n  } else if (textoNorm === '3') {\n    novaEtapa = 'TRANSBORDO_HUMANO';\n    resposta = 'Certo! 👍 Vou encaminhar você para um de nossos especialistas. Em breve entraremos em contato por aqui.\\n\\nSe quiser voltar ao menu, digite MENU.';\n  } else {\n    resposta = 'Não entendi sua resposta 😅\\nPor favor, responda apenas com o número de uma opção:\\n\\n' + MENU;\n  }\n\n} else if (etapa === 'AGUARDANDO_NOME') {\n  if (/^[\\p{L}][\\p{L}\\s'.-]{1,59}$/u.test(texto)) {\n    dados.nome = texto;\n    novaEtapa = 'AGUARDANDO_EMPRESA';\n    resposta = 'Prazer, ' + texto + '! 🤝 Qual é o nome da sua empresa ou negócio?';\n  } else {\n    resposta = 'Não consegui entender o seu nome 😅\\nPode me dizer só o seu nome, sem números ou símbolos?';\n  }\n\n} else if (etapa === 'AGUARDANDO_EMPRESA') {\n  if (texto.length >= 2 && texto.length <= 100 && /[\\p{L}\\p{N}]/u.test(texto)) {\n    dados.empresa = texto;\n    novaEtapa = 'AGUARDANDO_INTERESSE';\n    resposta = 'Anotado! 📝 Qual serviço mais interessa você?\\nResponda com o número:\\n\\n' + LISTA_INTERESSES;\n  } else {\n    resposta = 'Não consegui entender o nome da empresa 😅\\nPode escrever novamente o nome da sua empresa ou negócio?';\n  }\n\n} else if (etapa === 'AGUARDANDO_INTERESSE') {\n  const interesse = INTERESSES[textoNorm] || Object.values(INTERESSES).find((v) => norm(v) === textoNorm);\n  if (interesse) {\n    dados.interesse = interesse;\n    novaEtapa = 'FINALIZADO';\n    salvarLead = true;\n    lead = { nome: dados.nome, telefone: msg.phone, empresa: dados.empresa, interesse: interesse };\n    resposta = 'Perfeito, ' + dados.nome + '! ✅ Recebemos seus dados:\\n• Empresa: ' + dados.empresa + '\\n• Interesse: ' + interesse + '\\n\\nNossa equipe comercial entrará em contato em breve.\\nPara voltar ao menu, digite MENU.';\n  } else {\n    resposta = 'Não encontrei essa opção 😕\\nEscolha um número de 1 a 5:\\n\\n' + LISTA_INTERESSES;\n  }\n\n} else if (etapa === 'FINALIZADO') {\n  resposta = 'Já recebemos os seus dados e nossa equipe entrará em contato. 😊\\nPara voltar ao menu, digite MENU.';\n\n} else if (etapa === 'TRANSBORDO_HUMANO') {\n  resposta = 'Seu atendimento já foi encaminhado para um especialista. 👍\\nPara voltar ao menu, digite MENU.';\n\n} else {\n  // Etapa desconhecida: recomeça do menu\n  novaEtapa = 'INICIO';\n  dados = {};\n  resposta = 'Vamos recomeçar! 😊\\nResponda com o número de uma opção:\\n\\n' + MENU;\n}\n\nreturn [{\n  json: {\n    phone: msg.phone,\n    remoteJid: msg.remoteJid,\n    contactName: msg.contactName,\n    etapaAnterior: etapa,\n    novaEtapa: novaEtapa,\n    dadosTemporarios: dados,\n    responseText: resposta,\n    action: 'send_message',\n    recipient: msg.remoteJid,\n    text: resposta,\n    mediaUrl: '',\n    salvarLead: salvarLead,\n    lead: lead\n  }\n}];\n"
+      },
+      "id": "wf02-decidir",
+      "name": "Code - Decidir Próximo Passo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        760,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.conversas_sessao (telefone, nome_contato, etapa_atual, dados_temporarios, atualizado_em)\nVALUES ($1, $2, $3, $4::jsonb, NOW())\nON CONFLICT (telefone) DO UPDATE SET\n  nome_contato = EXCLUDED.nome_contato,\n  etapa_atual = EXCLUDED.etapa_atual,\n  dados_temporarios = EXCLUDED.dados_temporarios,\n  atualizado_em = NOW();",
+        "options": {
+          "queryReplacement": "={{ [$json.phone, $json.contactName, $json.novaEtapa, JSON.stringify($json.dadosTemporarios)] }}"
+        }
+      },
+      "id": "wf02-salvar",
+      "name": "Postgres - Salvar Estado da Sessão",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1020,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "if-lead",
+              "leftValue": "={{ $('Code - Decidir Próximo Passo').first().json.salvarLead }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "wf02-if",
+      "name": "If - Triagem Concluída",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1280,
+        360
       ]
     },
     {
@@ -107,96 +100,62 @@
         "assignments": {
           "assignments": [
             {
-              "id": "wf02-set1-a",
-              "name": "responseText",
-              "value": "Perfeito! 😀 Vamos começar pelo seu atendimento.\nPara indicar os serviços certos, preciso de algumas informações rápidas. (Fluxo de coleta de dados: tarefa B2, em construção)",
+              "id": "lead-1",
+              "name": "nome",
+              "value": "={{ $('Code - Decidir Próximo Passo').first().json.lead.nome }}",
+              "type": "string"
+            },
+            {
+              "id": "lead-2",
+              "name": "telefone",
+              "value": "={{ $('Code - Decidir Próximo Passo').first().json.lead.telefone }}",
+              "type": "string"
+            },
+            {
+              "id": "lead-3",
+              "name": "empresa",
+              "value": "={{ $('Code - Decidir Próximo Passo').first().json.lead.empresa }}",
+              "type": "string"
+            },
+            {
+              "id": "lead-4",
+              "name": "interesse",
+              "value": "={{ $('Code - Decidir Próximo Passo').first().json.lead.interesse }}",
+              "type": "string"
+            },
+            {
+              "id": "lead-5",
+              "name": "dataHora",
+              "value": "={{ new Date().toISOString() }}",
               "type": "string"
             }
           ]
         },
-        "includeOtherFields": true,
         "options": {}
       },
-      "id": "wf02-set1",
-      "name": "Set - Resposta Conhecer Serviços",
+      "id": "wf02-lead",
+      "name": "Set - Montar Lead para Persistência",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        860,
-        120
+        1540,
+        240
       ]
     },
     {
       "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "wf02-set2-a",
-              "name": "responseText",
-              "value": "Claro! 😊 Em breve você poderá escolher uma dúvida frequente por aqui. (Fluxo de FAQ: tarefa B4, em construção)\n\nDigite 0 para voltar ao menu.",
-              "type": "string"
-            }
-          ]
-        },
-        "includeOtherFields": true,
+        "workflowId": "WF03_PERSISTENCIA_ID",
         "options": {}
       },
-      "id": "wf02-set2",
-      "name": "Set - Resposta Dúvidas Frequentes",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
+      "id": "wf02-exec",
+      "name": "Execute Workflow - Enviar Lead para Persistência",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
       "position": [
-        860,
-        280
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "wf02-set3-a",
-              "name": "responseText",
-              "value": "Certo! 👍 Vou encaminhar você para um de nossos especialistas. Em breve entraremos em contato por aqui.",
-              "type": "string"
-            }
-          ]
-        },
-        "includeOtherFields": true,
-        "options": {}
-      },
-      "id": "wf02-set3",
-      "name": "Set - Resposta Falar com Especialista",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        860,
-        440
-      ]
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "wf02-set4-a",
-              "name": "responseText",
-              "value": "=Olá, {{ $json.contactName }}! 👋 Bem-vindo(a) à Bugware.\nPara continuar, responda com o número de uma das opções:\n\n1️⃣ Conhecer nossos serviços\n2️⃣ Dúvidas frequentes\n3️⃣ Falar com um especialista",
-              "type": "string"
-            }
-          ]
-        },
-        "includeOtherFields": true,
-        "options": {}
-      },
-      "id": "wf02-set4",
-      "name": "Set - Resposta Menu Inicial ou Opção Inválida",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [
-        860,
-        640
-      ]
+        1800,
+        240
+      ],
+      "disabled": true
     },
     {
       "parameters": {
@@ -204,31 +163,42 @@
           "assignments": [
             {
               "id": "ret-1",
+              "name": "phone",
+              "value": "={{ $('Code - Decidir Próximo Passo').first().json.phone }}",
+              "type": "string"
+            },
+            {
+              "id": "ret-2",
+              "name": "responseText",
+              "value": "={{ $('Code - Decidir Próximo Passo').first().json.responseText }}",
+              "type": "string"
+            },
+            {
+              "id": "ret-3",
               "name": "action",
               "value": "send_message",
               "type": "string"
             },
             {
-              "id": "ret-2",
-              "name": "recipient",
-              "value": "={{ $json.remoteJid }}",
-              "type": "string"
-            },
-            {
-              "id": "ret-3",
-              "name": "text",
-              "value": "={{ $json.responseText }}",
-              "type": "string"
-            },
-            {
               "id": "ret-4",
+              "name": "recipient",
+              "value": "={{ $('Code - Decidir Próximo Passo').first().json.recipient }}",
+              "type": "string"
+            },
+            {
+              "id": "ret-5",
+              "name": "text",
+              "value": "={{ $('Code - Decidir Próximo Passo').first().json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "ret-6",
               "name": "mediaUrl",
               "value": "",
               "type": "string"
             }
           ]
         },
-        "includeOtherFields": true,
         "options": {}
       },
       "id": "wf02-ret",
@@ -236,56 +206,88 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1220,
+        2080,
         360
       ]
     },
     {
       "parameters": {
-        "content": "## ENTRADA\nRecebe a mensagem normalizada vinda do WF01 (Gateway).",
+        "content": "## ENTRADA\nMensagem normalizada vinda do WF01 (Gateway).",
         "height": 240,
-        "width": 260,
+        "width": 240,
         "color": 5
       },
-      "id": "wf02-sticky-entrada",
+      "id": "st1",
       "name": "Sticky Note - Entrada",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
         200,
-        250
+        260
       ]
     },
     {
       "parameters": {
-        "content": "## REGRAS DO MENU (B1)\nO Switch decide o caminho conforme a opção digitada (1, 2 ou 3). Cada caminho monta a resposta e o retorno segue para o WF01.",
-        "height": 560,
-        "width": 800,
+        "content": "## BANCO: LER ETAPA\nBusca no Postgres em que etapa este telefone está (tabela conversas_sessao).",
+        "height": 240,
+        "width": 240,
+        "color": 4
+      },
+      "id": "st2",
+      "name": "Sticky Note - Ler Etapa",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        460,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## REGRAS (B1 + B2)\nMenu, coleta de nome, empresa e interesse, validações e mensagens de erro.",
+        "height": 240,
+        "width": 240,
         "color": 1
       },
-      "id": "wf02-sticky-regras",
-      "name": "Sticky Note - Regras do Menu",
+      "id": "st3",
+      "name": "Sticky Note - Regras",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        480,
-        40
+        720,
+        260
       ]
     },
     {
       "parameters": {
-        "content": "## OPÇÃO INVÁLIDA / PRIMEIRO CONTATO\nQualquer mensagem fora de 1, 2 ou 3 recebe a orientação e o menu de novo.",
-        "height": 200,
-        "width": 800,
-        "color": 3
+        "content": "## BANCO: GRAVAR ETAPA\nSalva a nova etapa e os dados já coletados, para o cliente não perder nada.",
+        "height": 240,
+        "width": 240,
+        "color": 4
       },
-      "id": "wf02-sticky-invalida",
-      "name": "Sticky Note - Opção Inválida",
+      "id": "st4",
+      "name": "Sticky Note - Gravar Etapa",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        480,
-        610
+        980,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## ENVIO DO LEAD AO WF03\nQuando a triagem termina, monta o lead e chama a persistência (Aluno 3). O bloco de envio está DESLIGADO até o WF03 existir.",
+        "height": 280,
+        "width": 500,
+        "color": 6
+      },
+      "id": "st5",
+      "name": "Sticky Note - Persistência",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1500,
+        140
       ]
     }
   ],
@@ -294,47 +296,55 @@
       "main": [
         [
           {
-            "node": "Switch - Escolher Opção do Menu",
+            "node": "Postgres - Consultar Estado da Sessão",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Switch - Escolher Opção do Menu": {
+    "Postgres - Consultar Estado da Sessão": {
       "main": [
         [
           {
-            "node": "Set - Resposta Conhecer Serviços",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Set - Resposta Dúvidas Frequentes",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Set - Resposta Falar com Especialista",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        [
-          {
-            "node": "Set - Resposta Menu Inicial ou Opção Inválida",
+            "node": "Code - Decidir Próximo Passo",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Set - Resposta Conhecer Serviços": {
+    "Code - Decidir Próximo Passo": {
       "main": [
+        [
+          {
+            "node": "Postgres - Salvar Estado da Sessão",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres - Salvar Estado da Sessão": {
+      "main": [
+        [
+          {
+            "node": "If - Triagem Concluída",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - Triagem Concluída": {
+      "main": [
+        [
+          {
+            "node": "Set - Montar Lead para Persistência",
+            "type": "main",
+            "index": 0
+          }
+        ],
         [
           {
             "node": "Set - Montar Retorno ao Gateway",
@@ -344,29 +354,18 @@
         ]
       ]
     },
-    "Set - Resposta Dúvidas Frequentes": {
+    "Set - Montar Lead para Persistência": {
       "main": [
         [
           {
-            "node": "Set - Montar Retorno ao Gateway",
+            "node": "Execute Workflow - Enviar Lead para Persistência",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Set - Resposta Falar com Especialista": {
-      "main": [
-        [
-          {
-            "node": "Set - Montar Retorno ao Gateway",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Set - Resposta Menu Inicial ou Opção Inválida": {
+    "Execute Workflow - Enviar Lead para Persistência": {
       "main": [
         [
           {
