@@ -11,7 +11,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "position": [
         -432,
-        -96
+        -32
       ],
       "typeVersion": 1,
       "id": "77f86381-d160-4ad9-960e-27d06a7caedd",
@@ -27,7 +27,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "position": [
         -160,
-        -96
+        -32
       ],
       "typeVersion": 1,
       "id": "2ca58d3d-551d-4348-aea4-021a8bb94054",
@@ -43,7 +43,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "position": [
         416,
-        -304
+        -256
       ],
       "typeVersion": 1,
       "id": "ce490813-3b9e-43e3-8897-628d4ca66d89",
@@ -51,8 +51,8 @@
     },
     {
       "parameters": {
-        "content": "## Gravação de leads\n\n- **O que faz:** recebe um lead qualificado por webhook e o salva na tabela `leads` do Postgres.\n\n- **Quem chama:** fluxo de triagem (WF02). Nos testes, a chamada é feita à mão.\n\n- **Entrada (POST, JSON):**\n{ \"nome\": \"...\", \"telefone\": \"...\", \"empresa\": \"...\", \"interesse\": \"...\" }\n\n- **Saída:** uma nova linha em `leads`. O Banco preenche automaticamente `id`, `status_atendimento` e `data_hora`.\n\n- **Sucesso:** A gravação só é bem sucedida se o Banco devolve o `id` do lead. Sem o `id`, a gravação é tratada pelo fluxo como falha no nó 'Checar Gravação do Lead'.\n\n- **Falhas:** lead recusado por validação do fluxo ou por erro do banco. Ambos os casos geram aviso por e-mail e deixam a execução marcada como falha. \n\n- **Depende de:** credencial `Postgres Vitrine`, tabela `public.leads` e credencial de e-mail.\n\n- **Responsável:** Thiago Henrique Hussar Lacerda · **Atualizado em:** 29/11/2026",
-        "height": 320,
+        "content": "## Gravação de leads\n\n- **O que faz:** recebe um lead qualificado por webhook e o salva na tabela `leads` do Postgres.\n\n- **Quem chama:** fluxo de triagem (WF02). Nos testes, a chamada é feita à mão.\n\n- **Entrada (POST, JSON):**\n{ \"nome\": \"...\", \"telefone\": \"...\", \"empresa\": \"...\", \"interesse\": \"...\" }\n\n- **Saída:** uma nova linha em `leads`. O Banco preenche automaticamente `id`, `status_atendimento` e `data_hora`.\n\n- **Sucesso:** A gravação só é bem sucedida se o Banco devolve o `id` do lead. Sem o `id`, a gravação é tratada pelo fluxo como falha no nó 'Checar Gravação do Lead'.\n\n- **Falhas:** lead recusado por validação do fluxo ou por erro do banco. Ambos os casos geram aviso por e-mail e deixam a execução marcada como falha.  Se o e-mail de alerta de leads falha e não é enviado, a execução também é marcada como falha; nesse caso, o lead já foi gravado.\n\n- **Depende de:** credencial `Postgres Vitrine`, tabela `public.leads` e credencial de e-mail.\n\n- **Responsável:** Thiago Henrique Hussar Lacerda · **Atualizado em:** 01/12/2026",
+        "height": 384,
         "width": 672,
         "color": 7
       },
@@ -67,15 +67,15 @@
     },
     {
       "parameters": {
-        "content": "\n\n**Como testar:**\n1. Clique em \"Listen for test event\" no nó Webhook.\n2. No PowerShell, rode o comando de teste (está no README).\n3. Confira com `SELECT * FROM leads;`\n4. Para uso real, publique o workflow e use a Production URL (/webhook/lead).",
-        "height": 208,
-        "width": 288,
+        "content": "\n\n**Como testar:**\n1. Clique em \"Listen for test event\" no nó Webhook.\n2. Em um terminal, rode o comando de teste (está em `docs/wf03-persistencia.md`).\n3. Confira com `SELECT * FROM leads;`\n4. Para uso real, publique o workflow e use a Production URL (`/webhook/lead`).",
+        "height": 192,
+        "width": 320,
         "color": 7
       },
       "type": "n8n-nodes-base.stickyNote",
       "position": [
-        -736,
-        -80
+        -784,
+        -32
       ],
       "typeVersion": 1,
       "id": "f98ce1ca-4e5e-42f1-ab45-239e2dbf6e93",
@@ -83,7 +83,7 @@
     },
     {
       "parameters": {
-        "content": "\n\n**Para implantar em outro cliente, trocar:**\n- Credencial do Postgres (host, banco e senha);\n- Tabela de destino, se mudar o nome;\n- Valores aceitos em `interesse`;\n- Destinatário do e-mail e texto da mensagem de conclusão;\n- Regras de validação (limites e padrão do telefone).",
+        "content": "\n\n**Para implantar em outro cliente, trocar:**\n- Credencial do Postgres (host, banco e senha);\n- Tabela de destino, se mudar o nome;\n- Valores aceitos em `interesse`;\n- Remetente e destinatário dos e-mails para alerta de leads e de falha;\n- Regras de validação (limites e padrão do telefone).",
         "height": 208,
         "width": 288,
         "color": 7
@@ -91,7 +91,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "position": [
         64,
-        -336
+        -272
       ],
       "typeVersion": 1,
       "id": "598345cc-2e5b-43f7-8fb6-7b0517aca385",
@@ -101,13 +101,13 @@
       "parameters": {
         "content": "## Funcionalidades Bônus",
         "height": 256,
-        "width": 528,
+        "width": 560,
         "color": 7
       },
       "type": "n8n-nodes-base.stickyNote",
       "position": [
-        1344,
-        -608
+        1040,
+        -512
       ],
       "typeVersion": 1,
       "id": "0f2fb654-266a-4264-b104-6863437cd0e2",
@@ -212,7 +212,7 @@
       "typeVersion": 2.8,
       "position": [
         496,
-        -240
+        -208
       ],
       "id": "5f9fdd84-aad8-474a-bc8c-ce5e56013685",
       "name": "Salvar Lead",
@@ -262,7 +262,7 @@
       "typeVersion": 3.5,
       "position": [
         -80,
-        0
+        64
       ],
       "id": "ec5b22ad-2962-4569-b959-efb94ebdf171",
       "name": "Normalizar Campos"
@@ -277,7 +277,7 @@
       "typeVersion": 2.2,
       "position": [
         -352,
-        0
+        64
       ],
       "id": "0f365424-a359-4a05-85b6-10b21e369ded",
       "name": "Receber Lead",
@@ -293,27 +293,11 @@
       "type": "n8n-nodes-base.stickyNote",
       "position": [
         112,
-        -96
+        -32
       ],
       "typeVersion": 1,
       "id": "121c6291-9fd1-4c79-8f54-2dd724eb9807",
       "name": "Sticky Note7"
-    },
-    {
-      "parameters": {
-        "content": "## Mensagem ao Cliente\n\n\n\n\n\n\n\n\n\n\nMonta o texto de conclusão com o nome e o interesse do cliente.\n\nSó executa após o lead ter sido gravado.\n\nO envio pelo WhatsApp é feito pelo fluxo de comunicação (WF01 e WF02).\n\nPara outro cliente, é necessário trocar o texto do campo `mensagem_cliente`.\n",
-        "height": 384,
-        "width": 294,
-        "color": "#8E64E3"
-      },
-      "type": "n8n-nodes-base.stickyNote",
-      "position": [
-        1024,
-        -608
-      ],
-      "typeVersion": 1,
-      "id": "679074e9-8602-4c2f-93c2-60c84857d1a3",
-      "name": "Sticky Note8"
     },
     {
       "parameters": {
@@ -336,29 +320,6 @@
         "assignments": {
           "assignments": [
             {
-              "id": "07c621c4-5c5d-41dc-9e69-8ef761c81c7c",
-              "name": "mensagem_cliente",
-              "value": "=Obrigado, {{ $json.nome }}! Recebemos seu interesse em {{ $json.interesse }}. Um consultor da bugWare assumirá o seu atendimento em breve.",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
-      },
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.5,
-      "position": [
-        1120,
-        -544
-      ],
-      "id": "3381ea94-6660-4141-8d62-a638697e3190",
-      "name": "Elaborar Mensagem de Conclusão"
-    },
-    {
-      "parameters": {
-        "assignments": {
-          "assignments": [
-            {
               "id": "2f618038-9879-4675-9b56-00155d4d8b60",
               "name": "nome",
               "value": "={{ $('Normalizar Campos').item.json.nome }}",
@@ -368,7 +329,7 @@
               "id": "9b63ba91-1a77-4ef5-8c65-9dfc2ece57c1",
               "name": "telefone",
               "value": "={{ $('Normalizar Campos').item.json.telefone }}",
-              "type": "number"
+              "type": "string"
             },
             {
               "id": "1c410fc5-08c7-441b-86c1-812f5ad8d4d6",
@@ -462,21 +423,24 @@
     },
     {
       "parameters": {
-        "fromEmail": "=thiagohhl@gmail.com",
-        "toEmail": "thiago.lacerda@estudante.iftm.edu.br",
-        "subject": "=Novo lead: {{ $('Salvar Lead').item.json.nome }}",
+        "fromEmail": "=TROCAR_AQUI",
+        "toEmail": "=TROCAR_AQUI",
+        "subject": "=Novo Lead Quente (Qualificado): {{ $('Salvar Lead').item.json.nome }}",
         "html": "={{ $json.resumo }}",
         "options": {}
       },
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        1648,
-        -544
+        1376,
+        -448
       ],
       "id": "fe12be09-116e-4e6d-b7b4-eb0919ec65bc",
       "name": "Notificar Lead Qualificado",
       "webhookId": "8b033a32-5d7f-46de-9ea3-fce11ad7cc95",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
       "credentials": {
         "smtp": {
           "id": "yO4kD5LKJBwnHJeH",
@@ -503,8 +467,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        1440,
-        -544
+        1152,
+        -448
       ],
       "id": "f73eda43-92ce-4eb3-abd4-d4454618c789",
       "name": "Resumir lead para o Comercial"
@@ -588,7 +552,7 @@
       "typeVersion": 2.4,
       "position": [
         192,
-        0
+        64
       ],
       "id": "d855e1d3-3110-4bb0-86ee-dca890291435",
       "name": "Validar Campos Obrigatórios"
@@ -604,11 +568,12 @@
         48
       ],
       "id": "8e7edb63-5093-44e8-8939-9b38770ba14b",
-      "name": "Registrar Erro no Histórico"
+      "name": "Registrar Erro no Histórico",
+      "notesInFlow": false
     },
     {
       "parameters": {
-        "content": "## Confere a Gravação\n\nPermite que o fluxo siga para a mensagem ao cliente apenas se o lead foi realmente gravado.\n\n\n\n\n\n\n\n\n**Regra:** o banco devolve o 'id' da linha criada. Sem 'id', a gravação falhou.\n\n- **Saída 'true':** segue para a mensagem de conclusão;\n- **Saída 'false':** segue para o Tratamento de Falhas.\n\nPor que existe: em um erro de conexão com o Banco, o fluxo segue pelo caminho de sucesso, e o cliente &emsp;recebe a mensagem de conclusão &emsp;&emsp;&emsp;sem o lead ter sido gravado.",
+        "content": "## Confere a Gravação\n\nPermite que o fluxo siga para o aviso ao Comercial apenas se o lead foi realmente gravado.\n\n\n\n\n\n\n\n\n**Regra:** o banco devolve o 'id' da linha criada. Sem 'id', a gravação falhou.\n\n- **Saída 'true':** segue para o resumo e o e-mail ao Comercial;\n- **Saída 'false':** segue para o Tratamento de Falhas.\n\nPor que existe: em um erro de conexão com o Banco, o fluxo seguia pelo caminho de sucesso, e o Comercial seria avisado de um lead que não foi gravado.",
         "height": 480,
         "width": 272,
         "color": "#FFB74F"
@@ -699,17 +664,6 @@
         ]
       ]
     },
-    "Elaborar Mensagem de Conclusão": {
-      "main": [
-        [
-          {
-            "node": "Resumir lead para o Comercial",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Registrar Falha de Gravação do Lead": {
       "main": [
         [
@@ -776,7 +730,7 @@
       "main": [
         [
           {
-            "node": "Elaborar Mensagem de Conclusão",
+            "node": "Resumir lead para o Comercial",
             "type": "main",
             "index": 0
           }
@@ -797,9 +751,9 @@
     "binaryMode": "separate",
     "timeSavedMode": "fixed",
     "callerPolicy": "workflowsFromSameOwner",
-    "availableInMCP": false
+    "availableInMCP": true
   },
-  "versionId": "5a01ec7a-1ab8-4b63-8c09-90532d8e014a",
+  "versionId": "1b22eda6-56ce-4fa8-aff5-2ab172f2380b",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "6ea1c04c11eed91e05e79db41ca99d5160f62c8e2f5a8c5587ed7af7a969f932"
