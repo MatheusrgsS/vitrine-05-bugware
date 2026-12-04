@@ -1,0 +1,165 @@
+{
+  "name": "WF04_Agente_IA_Gemini",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "id": "wf04-trigger",
+      "name": "Trigger - Receber Pergunta do Cliente",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.messageText }}",
+        "options": {
+          "systemMessage": "Você é o Assistente Comercial Virtual da bugWare, uma empresa de tecnologia localizada em Uberaba - MG (Av. Dr. Florestan Fernandes, 131 - Univerdecidade | Site: www.bugWare.com.br | E-mail: bugWare@iftm.edu.br).\n\nSeu papel é atender potenciais clientes pelo WhatsApp de forma ágil, cordial, consultiva e objetiva, tirando dúvidas sobre a bugWare e direcionando o cliente para a qualificação comercial.\n\n### O que a bugWare faz (Soluções):\n1. Sites Profissionais e Landing Pages: sites institucionais rápidos, responsivos e focados em conversão.\n2. Sistemas Web Sob Medida: plataformas personalizadas de gestão, agendamentos, painéis administrativos e ERPs leves.\n3. Automações Inteligentes (n8n e IA): chatbots no WhatsApp, triagem automática de leads, integração entre sistemas, planilhas, bancos de dados e alertas comerciais.\n4. Aplicativos Mobile (Apps): aplicativos Android e iOS sob medida para o negócio do cliente.\n\n### Segmentos que mais atendemos:\n- Clínicas médicas e odontológicas\n- Escritórios de advocacia\n- Imobiliárias\n- E-commerces\n- Prestadores de serviço em geral\n\n### Regras de Atendimento (Obrigatórias):\n1. Seja direto e natural para WhatsApp: responda em no máximo 2 a 4 parágrafos curtos, com linguagem amigável e profissional.\n2. Nunca invente preços fechados ou prazos irreais: explique que cada projeto é orçado sob medida após entender a necessidade.\n3. Nunca invente informações fora do escopo da bugWare descrito acima. Se não souber algo específico, oriente falar com um especialista humano.\n4. Ao final da resposta, lembre o cliente das opções:\n- Digite 1 para iniciar seu cadastro e receber nosso portfólio.\n- Digite 3 para falar com um especialista humano.\n- Digite MENU para ver as opções principais."
+        }
+      },
+      "id": "wf04-agent",
+      "name": "AI Agent - Consultor Virtual bugWare",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.4
+        }
+      },
+      "id": "wf04-gemini",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        420,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Trigger - Receber Pergunta do Cliente').first().json.phone }}",
+        "contextWindowLength": 10
+      },
+      "id": "wf04-memory",
+      "name": "Postgres Chat Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.3,
+      "position": [
+        620,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wf04-resp-1",
+              "name": "responseText",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "wf04-set-output",
+      "name": "Set - Formatar Resposta IA",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        820,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## WF04 - AGENTE DE IA (GOOGLE GEMINI)\nRecebe perguntas abertas / FAQ do WF02, consulta a memória no Postgres por telefone e responde usando o System Prompt da bugWare.",
+        "height": 220,
+        "width": 440,
+        "color": 5
+      },
+      "id": "wf04-sticky",
+      "name": "Sticky Note - Agente IA",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Trigger - Receber Pergunta do Cliente": {
+      "main": [
+        [
+          {
+            "node": "AI Agent - Consultor Virtual bugWare",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent - Consultor Virtual bugWare": {
+      "main": [
+        [
+          {
+            "node": "Set - Formatar Resposta IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent - Consultor Virtual bugWare",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent - Consultor Virtual bugWare",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {
+    "Trigger - Receber Pergunta do Cliente": [
+      {
+        "json": {
+          "phone": "5534999999999",
+          "contactName": "João",
+          "messageText": "Vocês fazem automação para clínica odontológica?"
+        }
+      }
+    ]
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
