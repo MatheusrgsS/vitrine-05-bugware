@@ -1,0 +1,234 @@
+{
+  "name": "WF05 - Follow-up Automático",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9-19 * * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        300
+      ],
+      "id": "wf05-schedule",
+      "name": "Schedule - A cada hora (9h às 19h)"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        480
+      ],
+      "id": "wf05-manual",
+      "name": "Execução manual (testes)"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT telefone, nome_contato, etapa_atual, dados_temporarios\nFROM public.conversas_sessao\nWHERE etapa_atual IN ('AGUARDANDO_NOME','AGUARDANDO_EMPRESA','AGUARDANDO_INTERESSE','CONFIRMANDO_DADOS','CORRIGINDO_NOME','CORRIGINDO_EMPRESA','CORRIGINDO_INTERESSE')\n  AND atualizado_em < NOW() - INTERVAL '24 hours'   -- parou de responder há mais de 1 dia\n  AND atualizado_em > NOW() - INTERVAL '72 hours';  -- ignora conversas muito antigas",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "JKD7r9c2njl4YG8D",
+          "name": "Postgres account"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        480,
+        380
+      ],
+      "id": "wf05-buscar",
+      "name": "Postgres - Buscar Clientes Inativos"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1",
+              "name": "phone",
+              "value": "={{ $json.telefone }}",
+              "type": "string"
+            },
+            {
+              "id": "f2",
+              "name": "etapaPausada",
+              "value": "={{ $json.etapa_atual }}",
+              "type": "string"
+            },
+            {
+              "id": "f3",
+              "name": "text",
+              "value": "={{ 'Olá' + ($json.dados_temporarios?.nome || $json.nome_contato ? ', ' + ($json.dados_temporarios?.nome || $json.nome_contato) : '') + '! 😊 Aqui é a bugWare. Vimos que você começou o seu atendimento e não chegou a concluir.\\n\\nQuer continuar de onde parou? Responda *SIM* para continuar ou *MENU* para recomeçar. Se preferir não continuar, digite *SAIR*.' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        740,
+        380
+      ],
+      "id": "wf05-msg",
+      "name": "Set - Montar Mensagem de Retomada"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://evolution_api:8080/message/sendText/bugware_atendimento",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ number: $json.phone, text: $json.text }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "EVOLUTION_APIKEY_CREDENTIAL",
+          "name": "Evolution API Key"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1000,
+        380
+      ],
+      "id": "wf05-enviar",
+      "name": "HTTP - Enviar Follow-up Evolution"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE public.conversas_sessao\nSET etapa_atual = 'RETOMADA',\n    dados_temporarios = COALESCE(dados_temporarios, '{}'::jsonb) || jsonb_build_object('etapaPausada', etapa_atual),\n    atualizado_em = NOW()\nWHERE telefone = $1 AND etapa_atual = $2;",
+        "options": {
+          "queryReplacement": "={{ [$('Set - Montar Mensagem de Retomada').item.json.phone, $('Set - Montar Mensagem de Retomada').item.json.etapaPausada] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "JKD7r9c2njl4YG8D",
+          "name": "Postgres account"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1260,
+        340
+      ],
+      "id": "wf05-marcar",
+      "name": "Postgres - Marcar como RETOMADA"
+    },
+    {
+      "parameters": {
+        "content": "## WF05 · Follow-up automático (bônus)\nTodo horário cheio, das 9h às 19h, procura clientes que pararam no meio do cadastro há mais de 24 h (e menos de 72 h) e envia uma mensagem gentil de retomada. Cada cliente recebe **uma única vez**: depois do envio a conversa vai para a etapa RETOMADA.\n\n• Cliente responde **SIM**: o WF02 continua de onde parou.\n• **MENU**: recomeça. **SAIR**: encerra.\n• Se o envio falhar, a conversa não é marcada e tenta de novo na próxima hora.\n\n**Teste:** `UPDATE conversas_sessao SET atualizado_em = NOW() - INTERVAL '25 hours' WHERE telefone = 'SEU_NUMERO';` e rode \"Execução manual\".",
+        "height": 240,
+        "width": 760,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        60
+      ],
+      "id": "wf05-st1",
+      "name": "Sticky Note - Follow-up"
+    }
+  ],
+  "connections": {
+    "Schedule - A cada hora (9h às 19h)": {
+      "main": [
+        [
+          {
+            "node": "Postgres - Buscar Clientes Inativos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execução manual (testes)": {
+      "main": [
+        [
+          {
+            "node": "Postgres - Buscar Clientes Inativos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres - Buscar Clientes Inativos": {
+      "main": [
+        [
+          {
+            "node": "Set - Montar Mensagem de Retomada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set - Montar Mensagem de Retomada": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Enviar Follow-up Evolution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP - Enviar Follow-up Evolution": {
+      "main": [
+        [
+          {
+            "node": "Postgres - Marcar como RETOMADA",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

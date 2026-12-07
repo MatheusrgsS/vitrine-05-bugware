@@ -271,7 +271,8 @@
       "parameters": {
         "httpMethod": "POST",
         "path": "lead",
-        "options": {}
+        "options": {},
+        "responseMode": "responseNode"
       },
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
@@ -425,14 +426,14 @@
       "parameters": {
         "fromEmail": "=TROCAR_AQUI",
         "toEmail": "=TROCAR_AQUI",
-        "subject": "=Novo Lead Quente (Qualificado): {{ $('Salvar Lead').item.json.nome }}",
+        "subject": "={{ $('Normalizar Campos').first().json.interesse === 'Falar com especialista' ? 'Cliente quer falar com especialista: ' : 'Novo Lead Quente (Qualificado): ' }}{{ $('Normalizar Campos').first().json.nome }}",
         "html": "={{ $json.resumo }}",
         "options": {}
       },
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        1376,
+        1860,
         -448
       ],
       "id": "fe12be09-116e-4e6d-b7b4-eb0919ec65bc",
@@ -456,7 +457,7 @@
             {
               "id": "5c3b9cac-0cc2-4a39-a4e5-109c51bf66e2",
               "name": "resumo",
-              "value": "=Novo lead: {{ $('Normalizar Campos').item.json.nome }} · empresa: {{ $('Normalizar Campos').item.json.empresa }} · interesse: {{ $('Normalizar Campos').item.json.interesse }} · telefone: {{ $('Normalizar Campos').item.json.telefone }} · {{ $now.toFormat('dd/MM/yyyy HH:mm') }}",
+              "value": "={{ ($('Normalizar Campos').first().json.interesse === 'Falar com especialista' ? 'Pedido de contato: o cliente quer falar com um especialista. Nome (WhatsApp): ' + $('Normalizar Campos').first().json.nome + ' · telefone: ' + $('Normalizar Campos').first().json.telefone + ' · ' + $now.toFormat('dd/MM/yyyy HH:mm') + ' · Responda por aqui no WhatsApp.' : 'Novo lead: ' + $('Normalizar Campos').first().json.nome + ' · empresa: ' + $('Normalizar Campos').first().json.empresa + ' · interesse: ' + $('Normalizar Campos').first().json.interesse + ' · telefone: ' + $('Normalizar Campos').first().json.telefone + ' · ' + $now.toFormat('dd/MM/yyyy HH:mm')) + ($json.text ? '<br><br><strong>Resumo da IA:</strong><br>' + String($json.text).trim().replace(/\\n/g, '<br>') : '') }}",
               "type": "string"
             }
           ]
@@ -467,7 +468,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        1152,
+        1640,
         -448
       ],
       "id": "f73eda43-92ce-4eb3-abd4-d4454618c789",
@@ -620,6 +621,182 @@
       ],
       "id": "383310bc-f3ac-4315-ba2c-802e6030c20d",
       "name": "Checar Gravação do Lead"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT message FROM public.n8n_chat_histories WHERE session_id = $1 ORDER BY id DESC LIMIT 12;",
+        "options": {
+          "queryReplacement": "={{ $('Normalizar Campos').first().json.telefone }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "N3CSCpAyoCvYEanp",
+          "name": "Postgres Vitrine"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1000,
+        -720
+      ],
+      "id": "wf03-hist",
+      "name": "Buscar Histórico da IA"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Junta os dados do cadastro com a conversa que o cliente teve com o assistente virtual (se houver)\nconst lead = $('Normalizar Campos').first().json;\nconst linhas = [];\nfor (const it of $input.all()) {\n  let m = it.json.message;\n  if (typeof m === 'string') { try { m = JSON.parse(m); } catch (e) { m = { type: 'human', content: m }; } }\n  if (!m || !m.content) continue;\n  const quem = m.type === 'human' ? 'Cliente' : 'Assistente';\n  const conteudo = String(m.content)\n    .replace(/^\\[Contexto do sistema:[^\\]]*\\]\\s*/, '')\n    .replace(/^Cliente .*? escreveu:\\s*/, '')\n    .trim();\n  if (conteudo) linhas.push(quem + ': ' + conteudo);\n}\nlinhas.reverse(); // a consulta vem do mais novo para o mais antigo\nconst conversa = linhas.length ? linhas.join('\\n') : '(o cliente não conversou com o assistente virtual)';\nconst entrada = 'DADOS DO CADASTRO\\nNome: ' + lead.nome + '\\nEmpresa: ' + lead.empresa + '\\nInteresse: ' + lead.interesse + '\\n\\nCONVERSA COM O ASSISTENTE VIRTUAL\\n' + conversa;\nreturn [{ json: { entrada } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        -720
+      ],
+      "id": "wf03-entrada",
+      "name": "Montar Entrada do Resumo"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ 'Você é assistente do time comercial da bugWare (empresa júnior de tecnologia). Com base nos dados abaixo, escreva um RESUMO EXECUTIVO em exatamente 3 linhas curtas, em português, para o vendedor:\\nLinha 1: quem é o cliente e a empresa.\\nLinha 2: o que ele quer ou perguntou.\\nLinha 3: próximo passo sugerido para o vendedor.\\nNão invente informações; se faltar algum dado, diga que não foi informado. Não use marcadores, títulos nem negrito.\\n\\n' + $json.entrada }}"
+      },
+      "onError": "continueRegularOutput",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1400,
+        -720
+      ],
+      "id": "wf03-resumo-ia",
+      "name": "Resumo Executivo com IA"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1400,
+        -540
+      ],
+      "id": "wf03-gemini",
+      "name": "Google Gemini Chat Model - Resumo"
+    },
+    {
+      "parameters": {
+        "content": "## Resumo com IA (bônus)\nAntes de avisar o Comercial, a IA lê os dados do cadastro e a conversa do cliente com o assistente virtual (tabela n8n_chat_histories) e escreve um resumo de 3 linhas.\n\n• Se a IA falhar, o e-mail sai normalmente, só sem o resumo.\n• Credencial: a mesma do Gemini no WF04.",
+        "height": 200,
+        "width": 520,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        960,
+        -940
+      ],
+      "id": "wf03-st-ia",
+      "name": "Sticky Note - Resumo IA"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify({ ok: true, leadId: $('Salvar Lead').first().json.id }) }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1000,
+        -880
+      ],
+      "id": "wf03-r200",
+      "name": "Responder 200 - Lead Gravado"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify({ ok: false, erro: 'dados inválidos' }) }}",
+        "options": {
+          "responseCode": 400,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1272,
+        300
+      ],
+      "id": "wf03-r400",
+      "name": "Responder 400 - Dados Inválidos"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ JSON.stringify({ ok: false, erro: 'falha ao gravar o lead' }) }}",
+        "options": {
+          "responseCode": 500,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1272,
+        -200
+      ],
+      "id": "wf03-r500",
+      "name": "Responder 500 - Falha ao Gravar"
+    },
+    {
+      "parameters": {
+        "content": "## Resposta ao WF02 (Respond to Webhook)\nO WF03 agora responde ao chamador:\n- **200** `{ok:true, leadId}` → lead gravado\n- **400** `{ok:false}` → dados inválidos (nome/telefone vazios)\n- **500** `{ok:false}` → falha ao gravar no banco\nO WF02 usa essa resposta para só confirmar ao cliente quando o lead foi realmente salvo.",
+        "height": 200,
+        "width": 380,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -352,
+        -300
+      ],
+      "id": "wf03-st-resp",
+      "name": "Sticky Note - Resposta ao WF02"
     }
   ],
   "pinData": {},
@@ -668,7 +845,7 @@
       "main": [
         [
           {
-            "node": "Notificar Falha de Gravação do Lead",
+            "node": "Responder 500 - Falha ao Gravar",
             "type": "main",
             "index": 0
           }
@@ -679,7 +856,7 @@
       "main": [
         [
           {
-            "node": "Notificar Falha de Gravação do Lead",
+            "node": "Responder 400 - Dados Inválidos",
             "type": "main",
             "index": 0
           }
@@ -730,7 +907,12 @@
       "main": [
         [
           {
-            "node": "Resumir lead para o Comercial",
+            "node": "Responder 200 - Lead Gravado",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Buscar Histórico da IA",
             "type": "main",
             "index": 0
           }
@@ -738,6 +920,72 @@
         [
           {
             "node": "Registrar Falha de Gravação do Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar Histórico da IA": {
+      "main": [
+        [
+          {
+            "node": "Montar Entrada do Resumo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar Entrada do Resumo": {
+      "main": [
+        [
+          {
+            "node": "Resumo Executivo com IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model - Resumo": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Resumo Executivo com IA",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumo Executivo com IA": {
+      "main": [
+        [
+          {
+            "node": "Resumir lead para o Comercial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder 500 - Falha ao Gravar": {
+      "main": [
+        [
+          {
+            "node": "Notificar Falha de Gravação do Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder 400 - Dados Inválidos": {
+      "main": [
+        [
+          {
+            "node": "Notificar Falha de Gravação do Lead",
             "type": "main",
             "index": 0
           }

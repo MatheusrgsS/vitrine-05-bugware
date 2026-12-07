@@ -34,7 +34,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const msg = $('Trigger - Receber Mensagem do Gateway').first().json;\nconst sessao = $input.first().json || {};\n\nconst norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim();\nconst texto = String(msg.messageText || '').trim();\nconst textoNorm = norm(texto);\n\nlet dados = sessao.dados_temporarios || {};\nif (typeof dados === 'string') {\n  try { dados = JSON.parse(dados); } catch (e) { dados = {}; }\n}\ndados = { ...dados };\n\nconst etapa = sessao.etapa_atual || 'SEM_SESSAO';\n\nconst MENU = '1️⃣ Conhecer nossos serviços\\n2️⃣ Dúvidas frequentes\\n3️⃣ Falar com um especialista';\nconst INTERESSES = { '1': 'Site', '2': 'Sistema', '3': 'Automação', '4': 'App', '5': 'Outros' };\nconst LISTA_INTERESSES = '1️⃣ Site\\n2️⃣ Sistema\\n3️⃣ Automação\\n4️⃣ App\\n5️⃣ Outros';\n\nlet novaEtapa = etapa === 'SEM_SESSAO' ? 'INICIO' : etapa;\nlet resposta = '';\nlet salvarLead = false;\nlet lead = null;\n\nif (textoNorm === 'menu' || textoNorm === '0') {\n  // Comando global: volta ao menu em qualquer etapa\n  novaEtapa = 'INICIO';\n  dados = {};\n  resposta = 'Tudo bem! Vamos voltar ao início. 😊\\nResponda com o número de uma opção:\\n\\n' + MENU;\n\n} else if (etapa === 'SEM_SESSAO') {\n  // Primeiro contato\n  novaEtapa = 'INICIO';\n  resposta = 'Olá, ' + msg.contactName + '! 👋 Bem-vindo(a) à Bugware.\\nComo posso ajudar? Responda com o número de uma opção:\\n\\n' + MENU;\n\n} else if (etapa === 'INICIO') {\n  if (textoNorm === '1') {\n    novaEtapa = 'AGUARDANDO_NOME';\n    resposta = 'Ótimo! 😀 Para começar, qual é o seu nome?';\n  } else if (textoNorm === '2') {\n    novaEtapa = 'INICIO';\n    resposta = 'Em breve você poderá tirar suas dúvidas frequentes por aqui. 😊 (FAQ: tarefa B4, em construção)\\n\\nDigite MENU para ver as opções.';\n  } else if (textoNorm === '3') {\n    novaEtapa = 'TRANSBORDO_HUMANO';\n    resposta = 'Certo! 👍 Vou encaminhar você para um de nossos especialistas. Em breve entraremos em contato por aqui.\\n\\nSe quiser voltar ao menu, digite MENU.';\n  } else {\n    resposta = 'Não entendi sua resposta 😅\\nPor favor, responda apenas com o número de uma opção:\\n\\n' + MENU;\n  }\n\n} else if (etapa === 'AGUARDANDO_NOME') {\n  if (/^[\\p{L}][\\p{L}\\s'.-]{1,59}$/u.test(texto)) {\n    dados.nome = texto;\n    novaEtapa = 'AGUARDANDO_EMPRESA';\n    resposta = 'Prazer, ' + texto + '! 🤝 Qual é o nome da sua empresa ou negócio?';\n  } else {\n    resposta = 'Não consegui entender o seu nome 😅\\nPode me dizer só o seu nome, sem números ou símbolos?';\n  }\n\n} else if (etapa === 'AGUARDANDO_EMPRESA') {\n  if (texto.length >= 2 && texto.length <= 100 && /[\\p{L}\\p{N}]/u.test(texto)) {\n    dados.empresa = texto;\n    novaEtapa = 'AGUARDANDO_INTERESSE';\n    resposta = 'Anotado! 📝 Qual serviço mais interessa você?\\nResponda com o número:\\n\\n' + LISTA_INTERESSES;\n  } else {\n    resposta = 'Não consegui entender o nome da empresa 😅\\nPode escrever novamente o nome da sua empresa ou negócio?';\n  }\n\n} else if (etapa === 'AGUARDANDO_INTERESSE') {\n  const interesse = INTERESSES[textoNorm] || Object.values(INTERESSES).find((v) => norm(v) === textoNorm);\n  if (interesse) {\n    dados.interesse = interesse;\n    novaEtapa = 'FINALIZADO';\n    salvarLead = true;\n    lead = { nome: dados.nome, telefone: msg.phone, empresa: dados.empresa, interesse: interesse };\n    resposta = 'Perfeito, ' + dados.nome + '! ✅ Recebemos seus dados:\\n• Empresa: ' + dados.empresa + '\\n• Interesse: ' + interesse + '\\n\\nNossa equipe comercial entrará em contato em breve.\\nPara voltar ao menu, digite MENU.';\n  } else {\n    resposta = 'Não encontrei essa opção 😕\\nEscolha um número de 1 a 5:\\n\\n' + LISTA_INTERESSES;\n  }\n\n} else if (etapa === 'FINALIZADO') {\n  resposta = 'Já recebemos os seus dados e nossa equipe entrará em contato. 😊\\nPara voltar ao menu, digite MENU.';\n\n} else if (etapa === 'TRANSBORDO_HUMANO') {\n  resposta = 'Seu atendimento já foi encaminhado para um especialista. 👍\\nPara voltar ao menu, digite MENU.';\n\n} else {\n  // Etapa desconhecida: recomeça do menu\n  novaEtapa = 'INICIO';\n  dados = {};\n  resposta = 'Vamos recomeçar! 😊\\nResponda com o número de uma opção:\\n\\n' + MENU;\n}\n\nreturn [{\n  json: {\n    phone: msg.phone,\n    remoteJid: msg.remoteJid,\n    contactName: msg.contactName,\n    etapaAnterior: etapa,\n    novaEtapa: novaEtapa,\n    dadosTemporarios: dados,\n    responseText: resposta,\n    action: 'send_message',\n    recipient: msg.remoteJid,\n    text: resposta,\n    mediaUrl: '',\n    salvarLead: salvarLead,\n    lead: lead\n  }\n}];\n"
+        "jsCode": "const msg = $('Trigger - Receber Mensagem do Gateway').first().json;\nconst sessao = $input.first().json || {};\n\nconst norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim();\nconst texto = String(msg.messageText || '').trim();\nconst textoNorm = norm(texto);\n\nlet dados = sessao.dados_temporarios || {};\nif (typeof dados === 'string') {\n  try { dados = JSON.parse(dados); } catch (e) { dados = {}; }\n}\ndados = { ...dados };\n\n// ENCERRADO (cliente digitou SAIR) volta a ser tratado como primeiro contato\nconst etapaBruta = sessao.etapa_atual || 'SEM_SESSAO';\nconst etapa = etapaBruta === 'ENCERRADO' ? 'SEM_SESSAO' : etapaBruta;\n\nconst SITE = 'www.bugware.com.br';\n\n// === PDFs NO GOOGLE DRIVE (trocar aqui para outro cliente) ===\n// Basta o ID do arquivo (trecho entre /d/ e /view no link). O arquivo precisa estar com acesso \"Qualquer pessoa com o link\".\nconst driveUrl = (id) => 'https://drive.google.com/uc?export=download&id=' + id;\nconst QUEM_SOMOS_PDF = { id: '1JE2zEgOu5NlnqXZIVh1eHDe8LxI8Qa3j', arquivo: 'bugWare - Quem Somos.pdf' };\n\n// === DÚVIDAS FREQUENTES (textos copiados do site www.bugware.com.br) ===\nconst FAQ = [\n  { p: 'O que é a bugWare?',\n    r: 'Somos uma empresa júnior de tecnologia, formada por estudantes dos cursos de Engenharia da Computação e Análise e Desenvolvimento de Sistemas do Instituto Federal do Triângulo Mineiro IFTM, Campus Avançado Uberaba Parque Tecnológico.' },\n  { p: 'O que é uma empresa júnior?',\n    r: 'A empresa júnior é uma associação civil sem fins lucrativos e com finalidade educacional, criada, formada e gerida exclusivamente por estudantes de graduação para contribuir com a sociedade por meio da prestação de serviços de qualidade.' },\n  { p: 'Quais os objetivos de uma empresa júnior?',\n    r: 'A empresa júnior contribui ativamente para o desenvolvimento da sociedade na qual está inserida, oferecendo serviços de baixo custo para a comunidade. Dentre seus principais objetivos destacam-se:\\n\\n• Fomentar o aprendizado do estudante em sua área de atuação;\\n• Aproximar o mercado de trabalho da academia e dos próprios acadêmicos.' },\n  { p: 'Quais serviços a bugWare oferece?',\n    r: 'Oferecemos uma variedade de serviços, incluindo consultoria, desenvolvimento de sites institucionais, sistemas web, e-commerce, desenvolvimento de aplicativos mobile para iOS e Android, além de realização de treinamentos e workshops.' },\n  { p: 'Quanto tempo leva para desenvolver um site ou aplicativo?',\n    r: 'O tempo de desenvolvimento pode variar dependendo da complexidade do projeto. Nossa equipe trabalhará com você para estabelecer um cronograma que atenda às suas necessidades.' },\n  { p: 'A bugWare oferece suporte após o lançamento do site ou aplicativo?',\n    r: 'Sim, oferecemos suporte contínuo e manutenção para todos os nossos projetos. Queremos garantir que seu site ou aplicativo continue funcionando perfeitamente.' },\n  { p: 'Quais são os custos envolvidos?',\n    r: 'Os custos podem variar dependendo do escopo e da complexidade do projeto. Forneceremos uma cotação detalhada após discutir suas necessidades específicas.' }\n];\nconst OPCAO_IA = FAQ.length + 1; // última opção do submenu: assistente virtual (WF04)\nconst EMOJI_NUM = (n) => n + '️⃣ ';\nconst LISTA_FAQ = FAQ.map((f, i) => EMOJI_NUM(i + 1) + f.p).join('\\n') + '\\n' + EMOJI_NUM(OPCAO_IA) + 'Outra pergunta (assistente virtual)';\nconst TELA_FAQ = 'Dúvidas frequentes 💬\\nResponda com o número da pergunta:\\n\\n' + LISTA_FAQ + '\\n\\nOu digite MENU para voltar ao início.';\n// === TEXTOS DO PORTFÓLIO (trocar aqui para outro cliente) ===\n// Cada opção: nome gravado em leads.interesse, apelidos aceitos na digitação e o texto do serviço.\nconst SERVICOS = {\n  '1': {\n    nome: 'Sites e Landing Pages',\n    pdf: { id: '1RY5AfFS8I00bOngFkhnBpBm51F4vCG3s', arquivo: 'bugWare - Sites e Landing Pages.pdf' },\n    apelidos: ['site', 'sites', 'landing', 'landing page', 'landing pages'],\n    descricao: 'Desenvolvemos sites e landing pages modernos, responsivos e personalizados, alinhados à identidade e aos objetivos de cada cliente. Os sites apresentam a empresa e seus serviços de forma completa; as landing pages são direcionadas a ações específicas, como campanhas, lançamentos e captação de contatos.',\n    resultado: 'Fortalece a imagem da marca, amplia a visibilidade e facilita o contato com potenciais clientes.'\n  },\n  '2': {\n    nome: 'Sistemas Web Personalizados',\n    pdf: { id: '10zMlDW3hT7clZUMYcPWoMQK18n83rRjB', arquivo: 'bugWare - Sistemas Web Personalizados.pdf' },\n    apelidos: ['sistema', 'sistemas', 'sistema web', 'sistemas web'],\n    descricao: 'Desenvolvemos sistemas web sob medida, acessíveis pelo navegador, para centralizar informações, organizar cadastros, controlar atividades e substituir ferramentas genéricas que não acompanham a rotina da empresa.',\n    resultado: 'Mais organização, controle e agilidade nos processos internos, com menos atividades manuais.'\n  },\n  '3': {\n    nome: 'Aplicativos Móveis',\n    pdf: { id: '1px5B0PVRACmAWNlgThilMQCqFAJdkWij', arquivo: 'bugWare - Aplicativos Móveis.pdf' },\n    apelidos: ['app', 'apps', 'aplicativo', 'aplicativos', 'aplicativo movel', 'aplicativos moveis'],\n    descricao: 'Desenvolvemos aplicativos personalizados para dispositivos móveis, planejados de acordo com os objetivos do cliente e as necessidades do público, reunindo serviços, informações e funcionalidades em um único ambiente prático e acessível.',\n    resultado: 'Maior proximidade com o público e melhor experiência para os usuários.'\n  },\n  '4': {\n    nome: 'Automação de Processos',\n    pdf: { id: '1Vb7r6Gc8dxvoeFejESo1Jkh0u-E--A9n', arquivo: 'bugWare - Automação de Processos.pdf' },\n    apelidos: ['automacao', 'automacoes', 'automacao de processos'],\n    descricao: 'Desenvolvemos soluções que automatizam tarefas repetitivas e simplificam processos que antes dependiam de trabalho manual. Cada automação é planejada de acordo com a rotina e as necessidades do cliente.',\n    resultado: 'Economia de tempo, redução de erros e maior produtividade para a equipe.'\n  },\n  '5': {\n    nome: 'Automatização de Planilhas',\n    pdf: { id: '1EyTUSsg1TSYOwI1wKdB79Q4AIreJOzgb', arquivo: 'bugWare - Automatização de Planilhas.pdf' },\n    apelidos: ['planilha', 'planilhas', 'automatizacao de planilhas'],\n    descricao: 'Desenvolvemos e aprimoramos planilhas personalizadas, com cálculos automáticos, validações, indicadores e relatórios, transformando planilhas convencionais em ferramentas mais inteligentes e práticas.',\n    resultado: 'Mais organização e agilidade no acompanhamento das informações, com menos erros e tarefas manuais.'\n  },\n  '6': {\n    nome: 'Outros',\n    complemento: 'Conte para a nossa equipe o que você precisa; vamos analisar a melhor solução para o seu caso.',\n    apelidos: ['outro', 'outros'],\n    descricao: '',\n    resultado: ''\n  }\n};\nconst LISTA_INTERESSES = Object.entries(SERVICOS).map(([n, s]) => n + '️⃣ ' + s.nome).join('\\n');\nconst ULTIMA_OPCAO = Object.keys(SERVICOS).length;\nconst acharServico = (t) => Object.entries(SERVICOS).find(([n, s]) => n === t || norm(s.nome) === t || s.apelidos.includes(t));\n\n\n// === MENU (trocar aqui para outro cliente) ===\nconst MENU_ITENS = ['Quem somos', 'Conhecer nossos serviços', 'Dúvidas frequentes', 'Falar com um especialista', 'Sair'];\nconst menuTexto = (excluir) => MENU_ITENS.map((t, i) => EMOJI_NUM(i + 1) + t).filter((_, i) => i + 1 !== excluir).join('\\n');\nconst MENU = menuTexto(0);\nconst TEXTO_QUEM_SOMOS = 'Com prazer! 😊 A bugWare é uma empresa júnior de tecnologia do IFTM, em Uberaba. Estou enviando o nosso material institucional em PDF.\\n\\nPara outras opções, responda com o número:\\n\\n' + menuTexto(1);\nconst TEXTO_HUMANO = 'Certo! 👍 Vou encaminhar você para um de nossos especialistas. Em breve entraremos em contato por aqui.\\n\\nSe quiser voltar ao menu, digite MENU.';\nconst TEXTO_SAIR = 'Tudo bem! 👋 Encerrei o nosso atendimento por aqui. Quando quiser voltar, é só enviar um \"oi\". Até logo!';\nconst PERGUNTA_NOME = 'Ótimo! 😀 Para começar, qual é o seu nome?';\nconst PERGUNTA_EMPRESA = 'Qual é o nome da sua empresa ou negócio?\\n\\n• Se não tiver empresa, digite *Pessoa física* (ou *Não tenho*).\\n• Se preferir não informar, digite *Prefiro não declarar*.';\nconst PERGUNTA_INTERESSE = 'Qual serviço mais interessa você?\\nResponda com o número:\\n\\n';\n// Pedido de especialista: gera um lead (WF03 grava e avisa o Comercial por e-mail)\nconst LEAD_ESPECIALISTA = { nome: msg.contactName, telefone: msg.phone, empresa: 'Não informado', interesse: 'Falar com especialista' };\n\n// === FUNÇÕES AUXILIARES ===\nconst limpo = (s) => norm(s).replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ').trim();\nconst t2 = limpo(texto);\nconst contem = (lista) => lista.some((k) => (' ' + t2 + ' ').includes(' ' + k + ' '));\nconst igual = (lista) => lista.includes(t2);\nconst servicoPorNome = (nome) => Object.values(SERVICOS).find((s) => s.nome === nome);\n\n// Empresa: aceita \"pessoa física\" e \"prefiro não declarar\" como respostas válidas\nconst normalizarEmpresa = (t) => {\n  const l = limpo(t);\n  if (['pessoa fisica', 'pf', 'nao tenho', 'nao tenho empresa', 'sem empresa', 'nenhuma', 'nao possuo', 'autonomo', 'autonoma', 'sou pessoa fisica'].includes(l)) return 'Pessoa física';\n  if (l.includes('prefiro nao') || ['nao quero informar', 'nao quero declarar', 'nao informar', 'nao declarar'].includes(l)) return 'Não declarada';\n  if (t.length >= 2 && t.length <= 100 && /[\\p{L}\\p{N}]/u.test(t)) return t;\n  return null;\n};\nconst nomeValido = (t) => /^[\\p{L}][\\p{L}\\s'.-]{1,59}$/u.test(t);\n\nconst resumoDados = (d) => '📋 *Confira seus dados:*\\n• Nome: ' + d.nome + '\\n• Empresa: ' + d.empresa + '\\n• Interesse: ' + d.interesse +\n  '\\n\\nEstá tudo certo?\\n' + EMOJI_NUM(1) + 'Confirmar e enviar\\n' + EMOJI_NUM(2) + 'Corrigir o nome\\n' + EMOJI_NUM(3) + 'Corrigir a empresa\\n' + EMOJI_NUM(4) + 'Corrigir o interesse';\n\nconst perguntaDaEtapa = (e, d) => ({\n  AGUARDANDO_NOME: 'Qual é o seu nome?',\n  AGUARDANDO_EMPRESA: PERGUNTA_EMPRESA,\n  AGUARDANDO_INTERESSE: PERGUNTA_INTERESSE + LISTA_INTERESSES,\n  CONFIRMANDO_DADOS: d.nome && d.empresa && d.interesse ? resumoDados(d) : '',\n  CORRIGINDO_NOME: 'Qual é o seu nome correto?',\n  CORRIGINDO_EMPRESA: 'Qual é o nome correto da sua empresa ou negócio?\\n\\n• Sem empresa: *Pessoa física*\\n• Sem declarar: *Prefiro não declarar*',\n  CORRIGINDO_INTERESSE: 'Qual serviço mais interessa você?\\nResponda com o número:\\n\\n' + LISTA_INTERESSES\n}[e] || '');\n\n// Intenção do cliente quando ele escreve em vez de digitar o número do menu\nconst opcaoDoTexto = () => {\n  if (/^[1-5]$/.test(textoNorm)) return { op: textoNorm };\n  if (/^\\d+$/.test(textoNorm)) return { invalida: true };\n  if (texto.includes('?')) return null; // pergunta: vai para a IA\n  if (contem(['sair', 'encerrar', 'tchau', 'parar', 'finalizar atendimento', 'nao quero mais'])) return { op: '5' };\n  if (contem(['especialista', 'humano', 'atendente', 'pessoa', 'vendedor', 'consultor', 'comercial'])) return { op: '4' };\n  if (contem(['quem somos', 'quem e a bugware', 'quem sao voces', 'sobre a bugware', 'sobre voces', 'institucional', 'apresentacao'])) return { op: '1' };\n  if (contem(['duvida', 'duvidas', 'faq', 'perguntas frequentes', 'perguntas', 'pergunta'])) return { op: '3' };\n  const achado = acharServico(t2);\n  if (achado) return { op: '2', servico: achado[1] };\n  if (contem(['servicos', 'servico', 'orcamento', 'contratar', 'cadastro', 'portfolio', 'proposta'])) return { op: '2' };\n  return null;\n};\n\n// === ESTADO DA CONVERSA ===\nlet novaEtapa = etapa === 'SEM_SESSAO' ? 'INICIO' : etapa;\nlet resposta = '';\nlet salvarLead = false;\nlet chamarIA = false;\nlet contextoIA = '';\nlet rodapeIA = '';\nlet lead = null;\nlet mediaUrl = '';\nlet mediaFileName = '';\n\nconst abrirOpcao = (r) => {\n  if (r.op === '1') {\n    mediaUrl = driveUrl(QUEM_SOMOS_PDF.id);\n    mediaFileName = QUEM_SOMOS_PDF.arquivo;\n    resposta = TEXTO_QUEM_SOMOS;\n    novaEtapa = 'INICIO';\n  } else if (r.op === '2') {\n    dados = {};\n    if (r.servico) dados.interessePre = r.servico.nome;\n    novaEtapa = 'AGUARDANDO_NOME';\n    resposta = PERGUNTA_NOME;\n  } else if (r.op === '3') {\n    novaEtapa = 'DUVIDAS_FAQ';\n    resposta = TELA_FAQ;\n  } else if (r.op === '4') {\n    novaEtapa = 'TRANSBORDO_HUMANO';\n    resposta = TEXTO_HUMANO;\n    salvarLead = true;\n    lead = LEAD_ESPECIALISTA;\n  } else if (r.op === '5') {\n    novaEtapa = 'ENCERRADO';\n    dados = {};\n    resposta = TEXTO_SAIR;\n  }\n};\n\n// Passa a mensagem para a IA; o texto fixo (resposta) só é enviado se a IA falhar\nconst usarIA = (contexto, rodape) => { chamarIA = true; contextoIA = contexto; rodapeIA = rodape; };\n\n// Finaliza o cadastro: grava o lead, mostra o texto do serviço e envia o PDF\nconst finalizar = () => {\n  const servico = servicoPorNome(dados.interesse) || {};\n  novaEtapa = 'FINALIZADO';\n  salvarLead = true;\n  lead = { nome: dados.nome, telefone: msg.phone, empresa: dados.empresa, interesse: dados.interesse };\n  if (servico.pdf) {\n    mediaUrl = driveUrl(servico.pdf.id);\n    mediaFileName = servico.pdf.arquivo;\n  }\n  const sobreServico = servico.descricao\n    ? '\\n\\n📌 *' + servico.nome + '*\\n' + servico.descricao + '\\n\\n✅ ' + servico.resultado + '\\n\\nConheça mais em ' + SITE + '.'\n    : (servico.complemento ? '\\n\\n' + servico.complemento : '');\n  resposta = 'Perfeito, ' + dados.nome + '! ✅ Recebemos seus dados:\\n• Empresa: ' + dados.empresa + '\\n• Interesse: ' + dados.interesse + sobreServico + '\\n\\nNossa equipe comercial entrará em contato em breve.\\nPara voltar ao menu, digite MENU.';\n};\n\n// Volta para a tela de confirmação com um aviso opcional\nconst confirmar = (aviso) => { novaEtapa = 'CONFIRMANDO_DADOS'; resposta = (aviso ? aviso + '\\n\\n' : '') + resumoDados(dados); };\n\nif (textoNorm === 'menu' || textoNorm === '0') {\n  // Comando global: volta ao menu em qualquer etapa\n  novaEtapa = 'INICIO';\n  dados = {};\n  resposta = 'Tudo bem! Vamos voltar ao início. 😊\\nResponda com o número de uma opção:\\n\\n' + MENU;\n\n} else if (textoNorm === 'sair') {\n  // Comando global: encerra o atendimento (o WF01 só reativa com uma saudação)\n  abrirOpcao({ op: '5' });\n\n} else if (etapa === 'SEM_SESSAO') {\n  // Primeiro contato (ou volta depois do SAIR)\n  novaEtapa = 'INICIO';\n  dados = {};\n  resposta = 'Olá, ' + msg.contactName + '! 👋 Bem-vindo(a) à Bugware.\\nComo posso ajudar? Responda com o número de uma opção:\\n\\n' + MENU;\n  usarIA('Primeiro contato do cliente. Cumprimente-o pelo nome, apresente a bugWare em uma frase e, se ele já fez uma pergunta, responda-a.',\n    'Como posso ajudar? Responda com o número de uma opção:\\n\\n' + MENU);\n\n} else if (etapa === 'INICIO') {\n  const r = opcaoDoTexto();\n  if (r && r.op) {\n    abrirOpcao(r);\n  } else {\n    resposta = 'Não entendi sua resposta 😅\\nPor favor, responda apenas com o número de uma opção:\\n\\n' + MENU;\n    if (!r) usarIA('O cliente está no menu inicial e escreveu uma mensagem livre em vez de escolher uma opção. Responda de forma natural e objetiva.',\n      'Para continuar, escolha uma opção:\\n\\n' + MENU);\n  }\n\n} else if (etapa === 'DUVIDAS_FAQ') {\n  // Submenu de dúvidas frequentes: 1-7 = resposta do site; 8 = assistente virtual (WF04)\n  const n = parseInt(textoNorm, 10);\n  if (/^\\d+$/.test(textoNorm) && n >= 1 && n <= FAQ.length) {\n    resposta = '*' + FAQ[n - 1].p + '*\\n\\n' + FAQ[n - 1].r + '\\n\\nDigite outro número (1 a ' + OPCAO_IA + ') para ver outra pergunta ou MENU para voltar ao início.';\n  } else if (textoNorm === String(OPCAO_IA)) {\n    novaEtapa = 'DUVIDAS_IA';\n    resposta = 'Claro! 😊 Escreva a sua pergunta e o nosso assistente virtual responde.\\n\\nSe preferir: digite 3 para ver as dúvidas frequentes, 2 para iniciar seu cadastro, 4 para falar com um especialista ou MENU para voltar ao início.';\n  } else {\n    resposta = 'Não entendi sua resposta 😅\\n\\n' + TELA_FAQ;\n    if (!/^\\d+$/.test(textoNorm)) usarIA('O cliente está na lista de dúvidas frequentes e escreveu uma pergunta livre. Responda a pergunta dele.',\n      'Se preferir, escolha uma das perguntas pelo número (1 a ' + OPCAO_IA + ') ou digite MENU para voltar ao início.');\n  }\n\n} else if (etapa === 'DUVIDAS_IA') {\n  // Conversa livre com o agente de IA (WF04). Números e palavras do menu funcionam como atalhos.\n  const r = opcaoDoTexto();\n  if (r && r.op) {\n    abrirOpcao(r);\n  } else {\n    resposta = 'Desculpe, não consegui responder agora. 😕\\n\\nDigite MENU para ver as opções ou 4 para falar com um especialista.';\n    usarIA('', 'Digite MENU para ver as opções ou 4 para falar com um especialista.');\n  }\n\n} else if (etapa === 'AGUARDANDO_NOME') {\n  if (nomeValido(texto)) {\n    dados.nome = texto;\n    novaEtapa = 'AGUARDANDO_EMPRESA';\n    resposta = 'Prazer, ' + texto + '! 🤝 ' + PERGUNTA_EMPRESA;\n  } else {\n    resposta = 'Não consegui entender o seu nome 😅\\nPode me dizer só o seu nome, sem números ou símbolos?';\n  }\n\n} else if (etapa === 'AGUARDANDO_EMPRESA') {\n  const emp = normalizarEmpresa(texto);\n  if (emp) {\n    dados.empresa = emp;\n    if (dados.interessePre) {\n      // O cliente já tinha dito o serviço (ex.: \"aplicativos móveis\"): pula a pergunta de interesse\n      dados.interesse = dados.interessePre;\n      delete dados.interessePre;\n      confirmar('Anotado! 📝');\n    } else {\n      novaEtapa = 'AGUARDANDO_INTERESSE';\n      resposta = 'Anotado! 📝 ' + PERGUNTA_INTERESSE + LISTA_INTERESSES;\n    }\n  } else {\n    resposta = 'Não consegui entender o nome da empresa 😅\\nPode escrever novamente? Se não tiver empresa, digite *Pessoa física*; se preferir não informar, *Prefiro não declarar*.';\n  }\n\n} else if (etapa === 'AGUARDANDO_INTERESSE') {\n  const achado = acharServico(textoNorm) || acharServico(t2);\n  if (achado) {\n    dados.interesse = achado[1].nome;\n    confirmar('Perfeito! ✅');\n  } else {\n    resposta = 'Não encontrei essa opção 😕\\nEscolha um número de 1 a ' + ULTIMA_OPCAO + ':\\n\\n' + LISTA_INTERESSES;\n  }\n\n} else if (etapa === 'CONFIRMANDO_DADOS') {\n  if (textoNorm === '1' || igual(['confirmar', 'confirmo', 'sim', 'ok', 'certo', 'correto', 'tudo certo', 'esta certo', 'esta tudo certo', 'enviar', 'pode enviar'])) {\n    finalizar();\n  } else if (textoNorm === '2' || igual(['nome', 'corrigir nome', 'corrigir o nome'])) {\n    novaEtapa = 'CORRIGINDO_NOME';\n    resposta = 'Sem problemas! ' + perguntaDaEtapa('CORRIGINDO_NOME', dados);\n  } else if (textoNorm === '3' || igual(['empresa', 'corrigir empresa', 'corrigir a empresa'])) {\n    novaEtapa = 'CORRIGINDO_EMPRESA';\n    resposta = 'Sem problemas! ' + perguntaDaEtapa('CORRIGINDO_EMPRESA', dados);\n  } else if (textoNorm === '4' || igual(['interesse', 'servico', 'corrigir interesse', 'corrigir o interesse', 'corrigir servico'])) {\n    novaEtapa = 'CORRIGINDO_INTERESSE';\n    resposta = 'Sem problemas! ' + perguntaDaEtapa('CORRIGINDO_INTERESSE', dados);\n  } else {\n    confirmar('Não entendi sua resposta 😅 Escolha uma opção de 1 a 4:');\n  }\n\n} else if (etapa === 'CORRIGINDO_NOME') {\n  if (t2 === 'voltar') {\n    confirmar('');\n  } else if (nomeValido(texto)) {\n    dados.nome = texto;\n    confirmar('Nome atualizado! ✅');\n  } else {\n    resposta = 'Não consegui entender o nome 😅\\nPode me dizer só o seu nome, sem números ou símbolos? (ou digite *voltar*)';\n  }\n\n} else if (etapa === 'CORRIGINDO_EMPRESA') {\n  const emp = t2 === 'voltar' ? null : normalizarEmpresa(texto);\n  if (t2 === 'voltar') {\n    confirmar('');\n  } else if (emp) {\n    dados.empresa = emp;\n    confirmar('Empresa atualizada! ✅');\n  } else {\n    resposta = 'Não consegui entender o nome da empresa 😅\\nPode escrever novamente? (ou digite *voltar*)';\n  }\n\n} else if (etapa === 'CORRIGINDO_INTERESSE') {\n  const achado = t2 === 'voltar' ? null : (acharServico(textoNorm) || acharServico(t2));\n  if (t2 === 'voltar') {\n    confirmar('');\n  } else if (achado) {\n    dados.interesse = achado[1].nome;\n    confirmar('Interesse atualizado! ✅');\n  } else {\n    resposta = 'Não encontrei essa opção 😕\\nEscolha um número de 1 a ' + ULTIMA_OPCAO + ' (ou digite *voltar*):\\n\\n' + LISTA_INTERESSES;\n  }\n\n} else if (etapa === 'RETOMADA') {\n  // O WF05 enviou o follow-up e guardou a etapa onde o cliente parou em dados.etapaPausada\n  if (igual(['sim', 's', 'continuar', 'quero', 'vamos', 'pode ser', 'ok', 'claro', 'bora'])) {\n    const volta = dados.etapaPausada;\n    delete dados.etapaPausada;\n    const pergunta = volta ? perguntaDaEtapa(volta, dados) : '';\n    if (pergunta) {\n      novaEtapa = volta;\n      resposta = 'Ótimo, vamos continuar! 😊\\n\\n' + pergunta;\n    } else {\n      novaEtapa = 'INICIO';\n      dados = {};\n      resposta = 'Vamos recomeçar! 😊\\nResponda com o número de uma opção:\\n\\n' + MENU;\n    }\n  } else if (igual(['nao', 'n', 'agora nao', 'depois', 'nao quero'])) {\n    abrirOpcao({ op: '5' });\n  } else {\n    resposta = 'Quer continuar de onde parou? 😊 Responda *SIM* para continuar ou *MENU* para recomeçar.';\n  }\n\n} else if (etapa === 'FINALIZADO') {\n  resposta = 'Já recebemos os seus dados e nossa equipe entrará em contato. 😊\\nPara voltar ao menu, digite MENU.';\n  usarIA('O cliente já concluiu o cadastro e os dados foram enviados à equipe comercial, que entrará em contato. Responda à mensagem dele.',\n    'Seus dados já foram enviados à nossa equipe. Para ver as opções, digite MENU.');\n\n} else if (etapa === 'TRANSBORDO_HUMANO') {\n  resposta = 'Seu atendimento já foi encaminhado para um especialista. 👍\\nPara voltar ao menu, digite MENU.';\n\n} else {\n  // Etapa desconhecida: recomeça do menu\n  novaEtapa = 'INICIO';\n  dados = {};\n  resposta = 'Vamos recomeçar! 😊\\nResponda com o número de uma opção:\\n\\n' + MENU;\n}\n\nreturn [{\n  json: {\n    phone: msg.phone,\n    remoteJid: msg.remoteJid,\n    contactName: msg.contactName,\n    etapaAnterior: etapaBruta,\n    novaEtapa: novaEtapa,\n    dadosTemporarios: dados,\n    responseText: resposta,\n    action: 'send_message',\n    recipient: msg.remoteJid,\n    text: resposta,\n    mediaUrl: mediaUrl,\n    mediaFileName: mediaFileName,\n    salvarLead: salvarLead,\n    falhaLeadEtapa: novaEtapa === 'TRANSBORDO_HUMANO' ? 'INICIO' : 'CONFIRMANDO_DADOS',\n    falhaLeadTexto: novaEtapa === 'TRANSBORDO_HUMANO'\n      ? 'Ops! 😕 Não consegui encaminhar o seu pedido ao especialista agora.\\n\\nDigite *4* para tentar de novo ou MENU para voltar ao início.'\n      : 'Ops! 😕 Tive um problema para registrar os seus dados agora.\\n\\nDigite *1* para tentar de novo ou MENU para recomeçar.',\n    chamarIA: chamarIA,\n    contextoIA: contextoIA,\n    rodapeIA: rodapeIA,\n    respostaFallback: resposta,\n    lead: lead\n  }\n}];\n"
       },
       "id": "wf02-decidir",
       "name": "Code - Decidir Próximo Passo",
@@ -149,7 +149,14 @@
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ nome: $json.nome, telefone: $json.telefone, empresa: $json.empresa, interesse: $json.interesse }) }}",
-        "options": {}
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
       },
       "id": "wf02-exec",
       "name": "HTTP - Enviar Lead para Persistência",
@@ -198,7 +205,13 @@
             {
               "id": "ret-6",
               "name": "mediaUrl",
-              "value": "",
+              "value": "={{ $('Code - Decidir Próximo Passo').first().json.mediaUrl }}",
+              "type": "string"
+            },
+            {
+              "id": "ret-7",
+              "name": "mediaFileName",
+              "value": "={{ $('Code - Decidir Próximo Passo').first().json.mediaFileName }}",
               "type": "string"
             }
           ]
@@ -248,9 +261,9 @@
     },
     {
       "parameters": {
-        "content": "## REGRAS (B1 + B2)\nMenu, coleta de nome, empresa e interesse, validações e mensagens de erro.",
-        "height": 240,
-        "width": 240,
+        "content": "## REGRAS (B1 + B2)\nMenu: 1 Quem somos, 2 Conhecer serviços (cadastro), 3 Dúvidas frequentes, 4 Falar com especialista, 5 Sair. Aceita o número **ou texto livre** (ex.: \"quem somos\", \"aplicativos móveis\"); mensagens com \"?\" vão para a IA.\n\n**Cadastro:** nome → empresa (aceita \"Pessoa física\" e \"Prefiro não declarar\") → interesse → **confirmação com opção de corrigir** → só então grava o lead.\n\n**Etapas:** INICIO, DUVIDAS_FAQ, DUVIDAS_IA, AGUARDANDO_NOME, AGUARDANDO_EMPRESA, AGUARDANDO_INTERESSE, CONFIRMANDO_DADOS, CORRIGINDO_NOME/EMPRESA/INTERESSE, RETOMADA (follow-up do WF05), FINALIZADO, TRANSBORDO_HUMANO, ENCERRADO (SAIR).\n\n**Constantes no topo do código (trocar para outro cliente):** MENU_ITENS, SITE, SERVICOS, FAQ e IDs dos PDFs no Drive.\n\n**Comandos globais:** MENU (ou 0) volta ao início; SAIR encerra. O WF01 mantém o bot em silêncio em TRANSBORDO_HUMANO e ENCERRADO.",
+        "height": 420,
+        "width": 520,
         "color": 1
       },
       "id": "st3",
@@ -280,7 +293,7 @@
     },
     {
       "parameters": {
-        "content": "## ENVIO DO LEAD AO WF03\nQuando a triagem termina, monta o lead e chama a persistência (Aluno 3). O bloco de envio está DESLIGADO até o WF03 existir.",
+        "content": "## ENVIO DO LEAD AO WF03\nQuando a triagem termina, ou quando o cliente pede um especialista (opção 4), monta o lead e chama o WF03 (persistência) por HTTP POST em /webhook/lead. O WF03 grava no banco e avisa o Comercial por e-mail.\n\nPedido de especialista: empresa = \"Não informado\", interesse = \"Falar com especialista\".",
         "height": 280,
         "width": 500,
         "color": 6
@@ -293,6 +306,296 @@
         1500,
         140
       ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "if-ia",
+              "leftValue": "={{ $('Code - Decidir Próximo Passo').first().json.chamarIA }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "wf02-if-ia",
+      "name": "If - Chamar IA?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ia-1",
+              "name": "phone",
+              "value": "={{ $('Trigger - Receber Mensagem do Gateway').first().json.phone }}",
+              "type": "string"
+            },
+            {
+              "id": "ia-2",
+              "name": "contactName",
+              "value": "={{ $('Trigger - Receber Mensagem do Gateway').first().json.contactName }}",
+              "type": "string"
+            },
+            {
+              "id": "ia-3",
+              "name": "messageText",
+              "value": "={{ $('Trigger - Receber Mensagem do Gateway').first().json.messageText }}",
+              "type": "string"
+            },
+            {
+              "id": "sip-4",
+              "name": "contexto",
+              "value": "={{ $('Code - Decidir Próximo Passo').first().json.contextoIA }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "wf02-set-ia-in",
+      "name": "Set - Montar Pergunta para IA",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1800,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": "SUB_WORKFLOW_IA_ID",
+        "options": {}
+      },
+      "id": "wf02-exec-ia",
+      "name": "Execute Workflow - Chamar Agente IA",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        2060,
+        520
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "rti-1",
+              "name": "phone",
+              "value": "={{ $('Code - Decidir Próximo Passo').first().json.phone }}",
+              "type": "string"
+            },
+            {
+              "id": "rti-2",
+              "name": "responseText",
+              "value": "={{ $json.responseText ? $json.responseText + '\\n\\n' + $('Code - Decidir Próximo Passo').first().json.rodapeIA : $('Code - Decidir Próximo Passo').first().json.respostaFallback }}",
+              "type": "string"
+            },
+            {
+              "id": "rti-3",
+              "name": "action",
+              "value": "send_message",
+              "type": "string"
+            },
+            {
+              "id": "rti-4",
+              "name": "recipient",
+              "value": "={{ $('Code - Decidir Próximo Passo').first().json.recipient }}",
+              "type": "string"
+            },
+            {
+              "id": "rti-5",
+              "name": "text",
+              "value": "={{ $json.responseText ? $json.responseText + '\\n\\n' + $('Code - Decidir Próximo Passo').first().json.rodapeIA : $('Code - Decidir Próximo Passo').first().json.respostaFallback }}",
+              "type": "string"
+            },
+            {
+              "id": "rti-6",
+              "name": "mediaUrl",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "rti-7",
+              "name": "mediaFileName",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "wf02-ret-ia",
+      "name": "Set - Montar Retorno IA",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2320,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## IA EM TODAS AS CONVERSAS ABERTAS (WF04)\nA IA responde sempre que o cliente escreve em vez de escolher um número: primeiro contato (saudação), texto livre no menu, na lista de dúvidas, no modo assistente (opção 8) e depois do cadastro. O código acrescenta o menu/opções no fim da resposta, para a numeração nunca depender da IA.\n\nO texto fixo só é enviado se o WF04 falhar (chave, limite, erro de rede).\n\nContinuam fixos, de propósito: números do menu, respostas do FAQ (texto oficial do site) e a coleta de nome, empresa e interesse (validação).\n\n**Para implantar:** informe o ID do WF04 no nó 'Execute Workflow - Chamar Agente IA'.",
+        "height": 300,
+        "width": 1060,
+        "color": 4
+      },
+      "id": "st6",
+      "name": "Sticky Note - Dúvidas com IA",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1500,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "if-ok",
+              "leftValue": "={{ $json.statusCode === 200 && $json.body && $json.body.ok === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "wf02-lead-ok",
+      "name": "If - Lead Gravado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2060,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE public.conversas_sessao SET etapa_atual = $2, atualizado_em = NOW() WHERE telefone = $1;",
+        "options": {
+          "queryReplacement": "={{ [ $('Code - Decidir Próximo Passo').first().json.phone, $('Code - Decidir Próximo Passo').first().json.falhaLeadEtapa ] }}"
+        }
+      },
+      "id": "wf02-reverter",
+      "name": "Postgres - Reverter Etapa",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        2320,
+        140
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1",
+              "name": "phone",
+              "value": "={{ $('Code - Decidir Próximo Passo').first().json.phone }}",
+              "type": "string"
+            },
+            {
+              "id": "f2",
+              "name": "responseText",
+              "value": "={{ $('Code - Decidir Próximo Passo').first().json.falhaLeadTexto }}",
+              "type": "string"
+            },
+            {
+              "id": "f3",
+              "name": "action",
+              "value": "send_message",
+              "type": "string"
+            },
+            {
+              "id": "f4",
+              "name": "recipient",
+              "value": "={{ $('Code - Decidir Próximo Passo').first().json.recipient }}",
+              "type": "string"
+            },
+            {
+              "id": "f5",
+              "name": "text",
+              "value": "={{ $('Code - Decidir Próximo Passo').first().json.falhaLeadTexto }}",
+              "type": "string"
+            },
+            {
+              "id": "f6",
+              "name": "mediaUrl",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "f7",
+              "name": "mediaFileName",
+              "value": "",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "wf02-ret-falha",
+      "name": "Set - Montar Retorno de Falha",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2580,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Confirmação de gravação\nO WF03 responde 200 `{ok:true}` quando o lead foi salvo. Qualquer outra resposta (400, 500, WF03 fora do ar) cai em **Reverter Etapa**: a conversa volta para a confirmação (ou menu) e o cliente recebe um aviso para tentar de novo, sem PDF e sem falsa confirmação.",
+        "height": 200,
+        "width": 420,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2040,
+        -100
+      ],
+      "id": "wf02-st-ok",
+      "name": "Sticky Note - Confirmação de Gravação"
     }
   ],
   "connections": {
@@ -351,7 +654,7 @@
         ],
         [
           {
-            "node": "Set - Montar Retorno ao Gateway",
+            "node": "If - Chamar IA?",
             "type": "main",
             "index": 0
           }
@@ -373,7 +676,76 @@
       "main": [
         [
           {
+            "node": "If - Lead Gravado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - Chamar IA?": {
+      "main": [
+        [
+          {
+            "node": "Set - Montar Pergunta para IA",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
             "node": "Set - Montar Retorno ao Gateway",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set - Montar Pergunta para IA": {
+      "main": [
+        [
+          {
+            "node": "Execute Workflow - Chamar Agente IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute Workflow - Chamar Agente IA": {
+      "main": [
+        [
+          {
+            "node": "Set - Montar Retorno IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - Lead Gravado?": {
+      "main": [
+        [
+          {
+            "node": "Set - Montar Retorno ao Gateway",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Postgres - Reverter Etapa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres - Reverter Etapa": {
+      "main": [
+        [
+          {
+            "node": "Set - Montar Retorno de Falha",
             "type": "main",
             "index": 0
           }

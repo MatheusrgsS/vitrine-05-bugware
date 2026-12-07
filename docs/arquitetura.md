@@ -14,7 +14,7 @@ flowchart LR
     N8N_Triagem -->|Execute Workflow| N8N_Comercial[WF03 - Persistência e Comercial]
     N8N_Triagem <-->|Estado da Sessão| PG[(PostgreSQL)]
     N8N_Comercial -->|Salvar Lead| PG
-    N8N_Comercial -->|Notificação de Lead Quente| Discord[Discord / Slack]
+    N8N_Comercial -->|Notificação de Lead Quente| Email["E-mail SMTP"]
 ```
 
 ### Componentes:
@@ -46,7 +46,7 @@ Para subir todo o ambiente de desenvolvimento (n8n, Evolution API e Postgres):
 4. Acessos locais disponíveis:
    - **n8n**: `http://localhost:5678`
    - **Evolution API (Documentação/Painel)**: `http://localhost:8080/docs`
-   - **PostgreSQL**: `localhost:5432` (Usuário: `postgres`, Senha: `postgres_password_123`, Database: `bugware_db`)
+   - **PostgreSQL**: `localhost:5432` (Usuário: `postgres`, Senha: `<POSTGRES_PASSWORD do seu .env>`, Database: `bugware_db`)
 
 ---
 
@@ -54,7 +54,7 @@ Para subir todo o ambiente de desenvolvimento (n8n, Evolution API e Postgres):
 
 ### 3.1. Criar a Instância na Evolution API
 Faça uma requisição `POST` para `http://localhost:8080/instance/create`:
-- **Header**: `apikey: B6D711FCDE4D4FD5936544120E713976`
+- **Header**: `apikey: <APIKEY_DA_EVOLUTION (guardada na credencial do n8n e no .env)>`
 - **Body JSON**:
 ```json
 {
@@ -70,7 +70,7 @@ Acesse `http://localhost:8080/instance/connect/bugware_atendimento` e leia o QR 
 
 ### 3.3. Configurar o Webhook apontando para o n8n
 Faça um `POST` para `http://localhost:8080/webhook/set/bugware_atendimento`:
-- **Header**: `apikey: B6D711FCDE4D4FD5936544120E713976`
+- **Header**: `apikey: <APIKEY_DA_EVOLUTION (guardada na credencial do n8n e no .env)>`
 - **Body JSON**:
 ```json
 {
