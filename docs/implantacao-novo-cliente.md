@@ -84,26 +84,51 @@ Acesse o painel do n8n (`http://localhost:5678` ou domínio configurado) e siga 
 2. **SMTP (`SMTP Account`)**:
    - Configurar servidor SMTP, porta, usuário e senha do e-mail comercial do cliente para os envios do `WF03`.
 
-### 4.2. Importar e Customizar os 3 Workflows (`workflows/`)
+### 4.2. Importar e Customizar os 6 Workflows (`workflows/`)
 Importe os arquivos JSON na seguinte ordem e ajuste apenas os pontos de parametrização:
 
 1. **`WF03_Persistencia_Comercial.json`**:
    - Vincule a credencial do **PostgreSQL** no nó `Salvar Lead` e a credencial **SMTP** nos nós de e-mail.
    - No nó `Notificar Lead Qualificado` e `Notificar Falha de Gravação do Lead`, altere `fromEmail` e `toEmail` para os e-mails da equipe do cliente.
-   - No nó `Elaborar Mensagem de Conclusão`, ajuste o nome da empresa no texto enviado ao lead.
+   - O `fromEmail` e o `toEmail` vêm como `TROCAR_AQUI` no arquivo; preencha os dois nós de e-mail.
+   - O WF03 não envia mensagem ao cliente: a resposta final do WhatsApp é montada pelo `WF02`.
+   - O webhook usa `Respond to Webhook`: devolve **200** `{ok:true, leadId}` (gravado), **400** (dados inválidos) ou **500** (falha no banco). O `WF02` só confirma o cadastro ao cliente se receber 200; caso contrário reverte a etapa e avisa o cliente para tentar de novo.
    - **Ative (Publish)** o workflow.
 
-2. **`WF02_Atendimento_Triagem.json`**:
+2. **`WF04_Agente_IA_Gemini.json`** (importe antes do WF02):
+   - Crie a credencial **Google Gemini (PaLM) API** com a chave do Google AI Studio e vincule ao nó `Google Gemini Chat Model`.
+   - Vincule a credencial do **PostgreSQL** ao nó `Postgres Chat Memory`; a tabela de memória é criada automaticamente pelo n8n.
+   - Para outro cliente, troque o System Prompt no nó `AI Agent - Consultor Virtual bugWare` (texto de referência em `prompts/system-prompt-bugware.md`).
+   - **Ative (Publish)** o workflow e copie o código alfanumérico da URL (`/workflow/ESTE_CODIGO`).
+
+3. **`WF02_Atendimento_Triagem.json`**:
    - Vincule a credencial do **PostgreSQL** nos nós `Postgres - Consultar Estado da Sessão` e `Postgres - Salvar Estado da Sessão`.
-   - No nó `Code - Decidir Próximo Passo`, customize apenas as constantes de texto (`MENU`, `INTERESSES`, `LISTA_INTERESSES`, links de portfólio e respostas de FAQ) com a identidade do novo cliente.
-   - Configure a chamada ao `WF03` para apontar para o webhook/workflow de persistência ativo.
+   - No nó `Code - Decidir Próximo Passo`, customize apenas as constantes de texto (`MENU_ITENS`, `SITE`, `SERVICOS` — nome, apelidos, texto e PDF de cada serviço —, `FAQ` e os IDs dos PDFs no Google Drive) com a identidade do novo cliente.
+   - No nó `Execute Workflow - Chamar Agente IA`, troque o placeholder `SUB_WORKFLOW_IA_ID` pelo ID real do `WF04`.
+   - Confira que o nó `HTTP - Enviar Lead para Persistência` aponta para o webhook do `WF03` publicado (`/webhook/lead`).
    - **Ative (Publish)** o workflow.
 
-3. **`WF01_Gateway_WhatsApp.json`**:
+4. **`WF01_Gateway_WhatsApp.json`**:
    - Vincule a credencial do **PostgreSQL** no nó `Postgres Vitrine` (responsável pela trava de *Handoff*).
    - No nó `Execute Workflow - Chamar Triagem`, o campo **Workflow ID** estará preenchido com o placeholder `SUB_WORKFLOW_TRIAGEM_ID`. Substitua pelo **ID real do `WF02_Atendimento_Triagem`** no seu n8n: abra o `WF02`, copie o código alfanumérico da URL do navegador (`http://localhost:5678/workflow/`**`ESTE_CODIGO`**) e cole no campo Workflow ID do nó.
-   - No nó `HTTP - Enviar Mensagem Evolution`, atualize a URL com o novo `instanceName` (`http://evolution_api:8080/message/sendText/<instanceName>`) e o header `apikey` com a `EVOLUTION_API_KEY` do `.env`.
+   - Crie no n8n uma credencial **Header Auth** chamada `Evolution API Key`, com o header `apikey` e o valor da `EVOLUTION_API_KEY` do `.env` (a chave **não** fica no JSON). Vincule-a aos três nós HTTP da Evolution: `HTTP - Enviar Mensagem Evolution`, `HTTP - Enviar PDF Evolution` e `HTTP - Baixar Áudio Evolution`.
+   - Em cada um desses nós, atualize o `instanceName` na URL (`.../message/sendText/<instanceName>`, `.../message/sendMedia/<instanceName>`, `.../chat/getBase64FromMediaMessage/<instanceName>`).
+   - No nó `HTTP - Transcrever Áudio Gemini`, vincule a mesma credencial do Gemini usada no WF04 (transcrição de áudios).
    - **Ative (Publish)** o workflow.
+
+5. **`WF05_Followup_Automatico.json`** (follow-up):
+   - Vincule o **PostgreSQL** nos dois nós Postgres e a credencial `Evolution API Key` no nó `HTTP - Enviar Follow-up Evolution` (ajuste o `instanceName`).
+   - O horário (`0 9-19 * * *`, de hora em hora, das 9h às 19h) e a janela de inatividade (24 h a 72 h) ficam no nó Schedule e na consulta SQL.
+   - **Ative (Publish)** o workflow.
+
+6. **`WF06_Painel_Metricas.json`** (painel):
+   - Vincule o **PostgreSQL** nos nós Postgres. Publique e abra `http://localhost:5678/webhook/dashboard`.
+   - **Relatório mensal:** no nó `Enviar Relatório Mensal ao Comercial`, preencha remetente e destinatário (`TROCAR_AQUI`) e vincule o SMTP. O e-mail leva uma mensagem curta e o relatório em **PDF anexo** (gerado pelo nó `Code - Gerar PDF do Relatório`, sem bibliotecas externas). O envio ocorre no último dia do mês, às 18h (o Schedule roda nos dias 28 a 31 e o nó `If` confere se amanhã é dia 1). Para testar agora, use `Execução manual (testar o e-mail)`.
+   - A página não tem login: em produção, proteja o webhook ou use um proxy com senha.
+
+> **Resumo com IA (WF03):** vincule a credencial do Gemini ao nó `Google Gemini Chat Model - Resumo` e o PostgreSQL ao nó `Buscar Histórico da IA` (lê a tabela `n8n_chat_histories`, criada pelo WF04). Se a IA falhar, o e-mail sai sem o resumo.
+
+> **Vendedor assume a conversa:** no chat do cliente, o vendedor digita `#assumir` (pausa o bot) e `#devolver` (reativa). O cliente também pausa o bot ao pedir um especialista (opção 4) ou digitar SAIR; uma saudação ("oi") reativa quem saiu.
 
 ---
 

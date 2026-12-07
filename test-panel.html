@@ -281,7 +281,12 @@
 
   <script>
     const API_URL = 'http://localhost:8080';
-    const API_KEY = 'B6D711FCDE4D4FD5936544120E713976';
+    // A chave NAO fica no codigo: informe-a uma vez (fica so neste navegador).
+    let API_KEY = localStorage.getItem('bugware_apikey') || '';
+    if (!API_KEY) {
+      API_KEY = prompt('Informe a AUTHENTICATION_API_KEY da Evolution API (valor do seu .env):') || '';
+      if (API_KEY) localStorage.setItem('bugware_apikey', API_KEY);
+    }
     const INSTANCE = 'bugware_atendimento';
 
     function log(msg) {

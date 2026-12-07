@@ -1,0 +1,340 @@
+{
+  "name": "WF06 - Painel de Métricas",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "dashboard",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        300
+      ],
+      "webhookId": "bugware-dashboard-0001",
+      "id": "wf06-webhook",
+      "name": "Webhook - Abrir Painel"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT json_build_object(\n  'leads_total',      (SELECT COUNT(*) FROM public.leads),\n  'leads_mes',        (SELECT COUNT(*) FROM public.leads WHERE interesse <> 'Falar com especialista' AND data_hora >= date_trunc('month', NOW())),\n  'leads_hoje',       (SELECT COUNT(*) FROM public.leads WHERE data_hora >= date_trunc('day', NOW())),\n  'especialista_mes', (SELECT COUNT(*) FROM public.leads WHERE interesse = 'Falar com especialista' AND data_hora >= date_trunc('month', NOW())),\n  'conversas_mes',    (SELECT COUNT(*) FROM public.conversas_sessao WHERE atualizado_em >= date_trunc('month', NOW())),\n  'em_andamento',     (SELECT COUNT(*) FROM public.conversas_sessao WHERE etapa_atual IN ('AGUARDANDO_NOME','AGUARDANDO_EMPRESA','AGUARDANDO_INTERESSE','CONFIRMANDO_DADOS','CORRIGINDO_NOME','CORRIGINDO_EMPRESA','CORRIGINDO_INTERESSE')),\n  'aguardando_retomada', (SELECT COUNT(*) FROM public.conversas_sessao WHERE etapa_atual = 'RETOMADA'),\n  'atendimento_humano',  (SELECT COUNT(*) FROM public.conversas_sessao WHERE etapa_atual = 'TRANSBORDO_HUMANO'),\n  'encerradas',       (SELECT COUNT(*) FROM public.conversas_sessao WHERE etapa_atual = 'ENCERRADO'),\n  'por_interesse',    (SELECT COALESCE(json_agg(r), '[]'::json) FROM (SELECT interesse, COUNT(*) AS total FROM public.leads WHERE interesse <> 'Falar com especialista' GROUP BY interesse ORDER BY total DESC) r),\n  'por_mes',          (SELECT COALESCE(json_agg(r), '[]'::json) FROM (SELECT to_char(date_trunc('month', data_hora), 'YYYY-MM') AS mes, COUNT(*) AS total FROM public.leads GROUP BY 1 ORDER BY 1 DESC LIMIT 6) r),\n  'ultimos',          (SELECT COALESCE(json_agg(r), '[]'::json) FROM (SELECT nome, empresa, interesse, status_atendimento, telefone, to_char(data_hora AT TIME ZONE 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI') AS quando FROM public.leads ORDER BY data_hora DESC LIMIT 10) r)\n) AS d;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "JKD7r9c2njl4YG8D",
+          "name": "Postgres account"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        460,
+        300
+      ],
+      "id": "wf06-metricas",
+      "name": "Postgres - Consultar Métricas"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Monta a página do painel (HTML puro, sem scripts) a partir das métricas do banco\nconst d = $input.first().json.d || {};\nconst esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst n = (v) => Number(v || 0);\nconst MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];\nconst rotuloMes = (ym) => { const [a, m] = String(ym).split('-'); return (MESES[Number(m) - 1] || m) + '/' + String(a).slice(2); };\nconst mascara = (t) => { const s = String(t || ''); return s.length > 4 ? '••••' + s.slice(-4) : s; };\n\nconst conversas = n(d.conversas_mes);\nconst leads = n(d.leads_mes);\nconst taxa = conversas > 0 ? Math.min(100, Math.round((leads / conversas) * 100)) : 0;\n\nconst barras = (itens, rotulo) => {\n  const max = Math.max(1, ...itens.map((i) => n(i.total)));\n  if (!itens.length) return '<p class=\"vazio\">Sem dados ainda.</p>';\n  return itens.map((i) => '<div class=\"linha\"><span class=\"rot\">' + esc(rotulo(i)) + '</span><div class=\"trilho\"><div class=\"barra\" style=\"width:' + Math.round((n(i.total) / max) * 100) + '%\"></div></div><span class=\"val\">' + n(i.total) + '</span></div>').join('');\n};\n\nconst cartao = (titulo, valor, nota) => '<div class=\"cartao\"><div class=\"tit\">' + esc(titulo) + '</div><div class=\"num\">' + esc(valor) + '</div><div class=\"nota\">' + esc(nota || '') + '</div></div>';\n\nconst linhas = (d.ultimos || []).map((l) => '<tr><td>' + esc(l.quando) + '</td><td>' + esc(l.nome) + '</td><td>' + esc(l.empresa) + '</td><td>' + esc(l.interesse) + '</td><td>' + esc(mascara(l.telefone)) + '</td><td><span class=\"tag\">' + esc(l.status_atendimento) + '</span></td></tr>').join('')\n  || '<tr><td colspan=\"6\" class=\"vazio\">Nenhum lead registrado.</td></tr>';\n\nconst agora = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });\n\nconst html = '<!DOCTYPE html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta http-equiv=\"refresh\" content=\"60\"><title>Painel bugWare</title><style>'\n+ '*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#150f24;color:#efe9fb}'\n+ 'header{padding:24px 32px;border-bottom:1px solid #2e2150;display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px}'\n+ 'h1{margin:0;font-size:22px}h1 span{color:#b794f6}.sub{color:#a99bc8;font-size:13px}main{padding:24px 32px;max-width:1200px;margin:0 auto}'\n+ 'h2{font-size:15px;margin:28px 0 12px;color:#d3c6ee;text-transform:uppercase;letter-spacing:.06em}'\n+ '.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}'\n+ '.cartao{background:#1d1535;border:1px solid #2e2150;border-radius:12px;padding:16px}.tit{font-size:12px;color:#a99bc8;text-transform:uppercase;letter-spacing:.05em}'\n+ '.num{font-size:34px;font-weight:700;margin:6px 0 2px;color:#b794f6}.nota{font-size:12px;color:#a99bc8}'\n+ '.duas{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px}.painel{background:#1d1535;border:1px solid #2e2150;border-radius:12px;padding:16px}'\n+ '.linha{display:flex;align-items:center;gap:10px;margin:9px 0;font-size:14px}.rot{width:190px;flex:none;color:#e2d8f5}.trilho{flex:1;background:#150f24;border-radius:6px;height:14px;overflow:hidden}'\n+ '.barra{height:100%;background:#b794f6;border-radius:6px}.val{width:34px;text-align:right;font-weight:600}'\n+ 'table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #2e2150}th{color:#a99bc8;font-weight:600;font-size:12px;text-transform:uppercase}'\n+ '.tag{background:#34245e;color:#b794f6;padding:2px 8px;border-radius:99px;font-size:11px}.vazio{color:#a99bc8;font-size:13px}.rolagem{overflow-x:auto}'\n+ '</style></head><body><header><h1>Painel <span>bugWare</span> · atendimento por WhatsApp</h1><div class=\"sub\">Atualizado em ' + esc(agora) + ' · atualiza sozinho a cada 60 s</div></header><main>'\n+ '<h2>Este mês</h2><div class=\"grade\">'\n+ cartao('Conversas atendidas', conversas, 'clientes que falaram com o bot no mês')\n+ cartao('Leads captados', leads, 'cadastros confirmados no mês')\n+ cartao('Taxa de conversão', taxa + '%', 'leads ÷ conversas do mês')\n+ cartao('Pediram especialista', n(d.especialista_mes), 'opção 4 do menu')\n+ '</div><h2>Agora</h2><div class=\"grade\">'\n+ cartao('Cadastros em andamento', n(d.em_andamento), 'clientes no meio do fluxo')\n+ cartao('Aguardando retomada', n(d.aguardando_retomada), 'receberam o follow-up')\n+ cartao('Com atendimento humano', n(d.atendimento_humano), 'bot pausado')\n+ cartao('Encerraram (SAIR)', n(d.encerradas), 'bot em silêncio')\n+ cartao('Leads hoje', n(d.leads_hoje), 'total geral: ' + n(d.leads_total))\n+ '</div><h2>Distribuição</h2><div class=\"duas\"><div class=\"painel\"><div class=\"tit\">Leads por serviço</div>' + barras(d.por_interesse || [], (i) => i.interesse)\n+ '</div><div class=\"painel\"><div class=\"tit\">Leads por mês</div>' + barras((d.por_mes || []).slice().reverse(), (i) => rotuloMes(i.mes)) + '</div></div>'\n+ '<h2>Últimos leads</h2><div class=\"painel rolagem\"><table><thead><tr><th>Quando</th><th>Nome</th><th>Empresa</th><th>Interesse</th><th>Telefone</th><th>Status</th></tr></thead><tbody>' + linhas + '</tbody></table></div>'\n+ '</main></body></html>';\n\nreturn [{ json: { html } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ],
+      "id": "wf06-html",
+      "name": "Code - Montar Página do Painel"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        980,
+        300
+      ],
+      "id": "wf06-resp",
+      "name": "Respond to Webhook - Devolver Painel"
+    },
+    {
+      "parameters": {
+        "content": "## WF06 · Painel de métricas e relatório mensal (bônus)\n**Painel:** página HTML servida pelo n8n. Abra `http://localhost:5678/webhook/dashboard` (workflow publicado) ou `/webhook-test/dashboard` (modo teste).\n\n**Relatório mensal:** nos dias 28 a 31, às 18h, o n8n confere se amanhã é dia 1 e, no último dia do mês, envia ao Comercial um e-mail curto com o relatório do mês em PDF anexo (tons de roxo/lilás). Para testar agora, use \"Execução manual\".\n\nMostra conversas e leads do mês, taxa de conversão, pedidos de especialista, situação das conversas, leads por serviço e por mês, e os 10 últimos leads (telefone mascarado).\n\n**Atenção:** a página do painel não tem login. Use só em rede local; em produção, proteja o webhook (Header Auth) ou use um proxy com senha.",
+        "height": 300,
+        "width": 760,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        60
+      ],
+      "id": "wf06-st1",
+      "name": "Sticky Note - Painel"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 18 28-31 * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        200,
+        640
+      ],
+      "id": "wf06-schedule",
+      "name": "Schedule - Dias 28 a 31 às 18h"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-ultimo-dia",
+              "leftValue": "={{ $now.plus({ days: 1 }).day === 1 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        460,
+        640
+      ],
+      "id": "wf06-if-ultimo",
+      "name": "If - Hoje é o último dia do mês?"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        820
+      ],
+      "id": "wf06-manual",
+      "name": "Execução manual (testar o e-mail)"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT json_build_object(\n  'leads_total',      (SELECT COUNT(*) FROM public.leads),\n  'leads_mes',        (SELECT COUNT(*) FROM public.leads WHERE interesse <> 'Falar com especialista' AND data_hora >= date_trunc('month', NOW())),\n  'leads_hoje',       (SELECT COUNT(*) FROM public.leads WHERE data_hora >= date_trunc('day', NOW())),\n  'especialista_mes', (SELECT COUNT(*) FROM public.leads WHERE interesse = 'Falar com especialista' AND data_hora >= date_trunc('month', NOW())),\n  'conversas_mes',    (SELECT COUNT(*) FROM public.conversas_sessao WHERE atualizado_em >= date_trunc('month', NOW())),\n  'em_andamento',     (SELECT COUNT(*) FROM public.conversas_sessao WHERE etapa_atual IN ('AGUARDANDO_NOME','AGUARDANDO_EMPRESA','AGUARDANDO_INTERESSE','CONFIRMANDO_DADOS','CORRIGINDO_NOME','CORRIGINDO_EMPRESA','CORRIGINDO_INTERESSE')),\n  'aguardando_retomada', (SELECT COUNT(*) FROM public.conversas_sessao WHERE etapa_atual = 'RETOMADA'),\n  'atendimento_humano',  (SELECT COUNT(*) FROM public.conversas_sessao WHERE etapa_atual = 'TRANSBORDO_HUMANO'),\n  'encerradas',       (SELECT COUNT(*) FROM public.conversas_sessao WHERE etapa_atual = 'ENCERRADO'),\n  'por_interesse',    (SELECT COALESCE(json_agg(r), '[]'::json) FROM (SELECT interesse, COUNT(*) AS total FROM public.leads WHERE interesse <> 'Falar com especialista' GROUP BY interesse ORDER BY total DESC) r),\n  'por_mes',          (SELECT COALESCE(json_agg(r), '[]'::json) FROM (SELECT to_char(date_trunc('month', data_hora), 'YYYY-MM') AS mes, COUNT(*) AS total FROM public.leads GROUP BY 1 ORDER BY 1 DESC LIMIT 6) r),\n  'ultimos',          (SELECT COALESCE(json_agg(r), '[]'::json) FROM (SELECT nome, empresa, interesse, status_atendimento, telefone, to_char(data_hora AT TIME ZONE 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI') AS quando FROM public.leads ORDER BY data_hora DESC LIMIT 10) r)\n) AS d;",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "JKD7r9c2njl4YG8D",
+          "name": "Postgres account"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        720,
+        700
+      ],
+      "id": "wf06-metricas-mensal",
+      "name": "Postgres - Consultar Métricas (mensal)"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Gera o PDF do relatório mensal (sem bibliotecas externas) e prepara o e-mail ao Comercial\nconst d = $input.first().json.d || {};\nconst n = (v) => Number(v || 0);\n\n// ---------- data/hora em São Paulo (UTC-3) ----------\nconst agoraSP = new Date(Date.now() - 3 * 3600 * 1000);\nconst dois = (v) => String(v).padStart(2, '0');\nconst MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];\nconst MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];\nconst mesLabel = MESES[agoraSP.getUTCMonth()] + '/' + agoraSP.getUTCFullYear();\nconst geradoEm = dois(agoraSP.getUTCDate()) + '/' + dois(agoraSP.getUTCMonth() + 1) + '/' + agoraSP.getUTCFullYear() + ' ' + dois(agoraSP.getUTCHours()) + ':' + dois(agoraSP.getUTCMinutes());\nconst rotuloMes = (ym) => { const [a, m] = String(ym).split('-'); return (MES3[Number(m) - 1] || m) + '/' + String(a).slice(2); };\n\nconst conversas = n(d.conversas_mes);\nconst leads = n(d.leads_mes);\nconst taxa = conversas > 0 ? Math.min(100, Math.round((leads / conversas) * 100)) : 0;\n\n// ---------- mini gerador de PDF (Helvetica, A4) ----------\nconst W = 595, H = 842;\nconst ops = [];\nconst hex = (h) => { const v = parseInt(h.slice(1), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((x) => (x / 255).toFixed(3)).join(' '); };\nconst esc = (s) => String(s).replace(/\\\\/g, '\\\\\\\\').replace(/\\(/g, '\\\\(').replace(/\\)/g, '\\\\)');\nconst ESPECIAIS = { '•': '\\x95', '–': '\\x96', '—': '\\x97', '…': '\\x85', '“': '\\x93', '”': '\\x94', '‘': '\\x91', '’': '\\x92' };\nconst win = (s) => Array.from(String(s == null ? '' : s)).map((ch) => {\n  if (ESPECIAIS[ch]) return ESPECIAIS[ch];\n  const c = ch.codePointAt(0);\n  if (c >= 32 && c < 127) return ch;\n  if (c >= 160 && c <= 255) return ch;\n  return c < 32 ? ' ' : '?';\n}).join('');\n// larguras da Helvetica (ASCII 32..126), em milésimos de em\nconst LARG = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];\nconst larg = (s, size, bold) => Array.from(win(s)).reduce((a, ch) => { const c = ch.charCodeAt(0); return a + (c >= 32 && c < 127 ? LARG[c - 32] : 556); }, 0) * size / 1000 * (bold ? 1.06 : 1);\nconst caber = (s, max, size, bold) => {\n  let t = String(s == null ? '' : s);\n  if (larg(t, size, bold) <= max) return t;\n  while (t.length > 1 && larg(t + '…', size, bold) > max) t = t.slice(0, -1);\n  return t + '…';\n};\nconst rect = (x, yTop, w, h, cor) => ops.push(hex(cor) + ' rg ' + x.toFixed(2) + ' ' + (H - yTop - h).toFixed(2) + ' ' + w.toFixed(2) + ' ' + h.toFixed(2) + ' re f');\nconst texto = (x, yBase, s, size, cor, bold) => ops.push('BT ' + hex(cor) + ' rg /' + (bold ? 'F2' : 'F1') + ' ' + size + ' Tf ' + x.toFixed(2) + ' ' + (H - yBase).toFixed(2) + ' Td (' + esc(win(s)) + ') Tj ET');\nconst textoDir = (xDir, yBase, s, size, cor, bold) => texto(xDir - larg(s, size, bold), yBase, s, size, cor, bold);\n\nconst ROXO_ESC = '#4c1d95', ROXO = '#7c3aed', LILAS = '#a78bfa', LILAS_CLARO = '#f3ecff', LILAS_PAINEL = '#faf7ff', TRILHO = '#e9dcff', TXT_SUAVE = '#6b5b95', TXT_NOTA = '#8b7bb0';\n\n// cabeçalho\nrect(0, 0, W, 96, ROXO_ESC);\nrect(0, 96, W, 5, LILAS);\ntexto(40, 50, 'Relatório mensal de atendimento', 22, '#ffffff', true);\ntexto(40, 74, 'bugWare · chatbot de WhatsApp · ' + mesLabel, 11, '#ddd6fe', false);\n\n// logotipo bugWare: imagem oficial recolorida em verde-água (máscara de transparência embutida, sem bibliotecas)\nconst AGUA = '#73fbd2';\nconst LOGO_W = 800, LOGO_H = 464;\nconst LOGO_B64 = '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';\nconst desenharLogo = (xDir, yTopo, largura) => {\n  const alt = largura * LOGO_H / LOGO_W;\n  ops.push('q ' + largura.toFixed(2) + ' 0 0 ' + alt.toFixed(2) + ' ' + (xDir - largura).toFixed(2) + ' ' + (H - yTopo - alt).toFixed(2) + ' cm /Im1 Do Q');\n};\ndesenharLogo(555, 19, 100);   // só o símbolo, alinhado à margem direita e centralizado na faixa do cabeçalho (96 pt)\n\n// resumo do mês\nconst secao = (y, t) => texto(40, y, t, 9.5, ROXO, true);\nsecao(130, 'RESUMO DO MÊS');\nconst cartoes = [['CONVERSAS ATENDIDAS', conversas, 'clientes que falaram com o bot'], ['LEADS CAPTADOS', leads, 'cadastros confirmados'],\n                 ['TAXA DE CONVERSÃO', taxa + '%', 'leads ÷ conversas'], ['PEDIRAM ESPECIALISTA', n(d.especialista_mes), 'opção 4 do menu']];\ncartoes.forEach((c, i) => {\n  const x = 40 + i * 131;\n  rect(x, 140, 122, 80, LILAS_CLARO); rect(x, 140, 4, 80, ROXO);\n  texto(x + 14, 160, c[0], 7.5, TXT_SUAVE, true);\n  texto(x + 14, 196, String(c[1]), 28, ROXO_ESC, true);\n  texto(x + 14, 211, c[2], 7.5, TXT_NOTA, false);\n});\n\n// situação atual\nsecao(246, 'SITUAÇÃO ATUAL');\nconst atuais = [['EM ANDAMENTO', n(d.em_andamento)], ['AGUARDANDO RETOMADA', n(d.aguardando_retomada)], ['ATENDIMENTO HUMANO', n(d.atendimento_humano)],\n                ['ENCERRARAM (SAIR)', n(d.encerradas)], ['LEADS HOJE', n(d.leads_hoje)]];\natuais.forEach((c, i) => {\n  const x = 40 + i * 104;\n  rect(x, 256, 96, 58, LILAS_CLARO);\n  texto(x + 8, 273, c[0], 6.2, TXT_SUAVE, true);\n  texto(x + 8, 302, String(c[1]), 20, ROXO, true);\n});\n\n// gráficos de barras\nconst barras = (x, y, titulo, itens, rotulo) => {\n  rect(x, y, 253, 178, LILAS_PAINEL);\n  texto(x + 12, y + 20, titulo, 9.5, ROXO, true);\n  const max = Math.max(1, ...itens.map((i) => n(i.total)));\n  if (!itens.length) texto(x + 12, y + 50, 'Sem dados ainda.', 9, TXT_NOTA, false);\n  itens.slice(0, 6).forEach((it, k) => {\n    const yy = y + 38 + k * 22;\n    texto(x + 12, yy + 10, caber(rotulo(it), 112, 8.5, false), 8.5, '#3b2a66', false);\n    rect(x + 128, yy + 2, 90, 10, TRILHO);\n    rect(x + 128, yy + 2, Math.max(2, 90 * n(it.total) / max), 10, ROXO);\n    textoDir(x + 243, yy + 10, String(n(it.total)), 8.5, ROXO_ESC, true);\n  });\n};\nsecao(338, 'DISTRIBUIÇÃO');\nbarras(40, 348, 'Leads por serviço', d.por_interesse || [], (i) => i.interesse);\nbarras(302, 348, 'Leads por mês', (d.por_mes || []).slice().reverse(), (i) => rotuloMes(i.mes));\n\n// últimos leads\nsecao(548, 'ÚLTIMOS LEADS');\nrect(40, 556, 515, 20, ROXO_ESC);\nconst COL = [[46, 'Quando', 82], [128, 'Nome', 104], [236, 'Empresa', 104], [344, 'Interesse', 122], [470, 'Telefone', 80]];\nCOL.forEach((c) => texto(c[0], 569, c[1], 8, '#ffffff', true));\nconst mascara = (t) => { const s = String(t || ''); return s.length > 4 ? '•••• ' + s.slice(-4) : s; };\nconst ult = d.ultimos || [];\nif (!ult.length) texto(46, 596, 'Nenhum lead registrado.', 9, TXT_NOTA, false);\nult.slice(0, 10).forEach((l, i) => {\n  const y = 576 + i * 19;\n  rect(40, y, 515, 19, i % 2 === 0 ? LILAS_PAINEL : '#ffffff');\n  const v = [l.quando, l.nome, l.empresa, l.interesse, mascara(l.telefone)];\n  COL.forEach((c, k) => texto(c[0], y + 13, caber(v[k], c[2], 8, false), 8, '#2e2150', false));\n});\n\n// rodapé\nrect(40, 800, 515, 0.8, TRILHO);\ntexto(40, 818, 'Gerado automaticamente em ' + geradoEm + ' · telefones parcialmente ocultos', 7.5, TXT_NOTA, false);\ntextoDir(555, 818, 'bugWare · IFTM', 7.5, TXT_NOTA, true);\n\n// ---------- monta o arquivo ----------\nconst conteudo = ops.join('\\n');\nconst objs = [];\nobjs[1] = '<< /Type /Catalog /Pages 2 0 R >>';\nobjs[2] = '<< /Type /Pages /Kids [3 0 R] /Count 1 >>';\nobjs[3] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> /XObject << /Im1 8 0 R >> >> >>';\nobjs[4] = '<< /Length ' + conteudo.length + ' >>\\nstream\\n' + conteudo + '\\nendstream';\nobjs[5] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';\nobjs[6] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';\nobjs[7] = '<< /Title (' + esc(win('Relatório mensal bugWare - ' + mesLabel)) + ') /Producer (bugWare WF06) >>';\nconst logoZ = Buffer.from(LOGO_B64, 'base64').toString('latin1');\nobjs[8] = '<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask 9 0 R /Length 3 >>\\nstream\\n\\x73\\xFB\\xD2\\nendstream';\nobjs[9] = '<< /Type /XObject /Subtype /Image /Width ' + LOGO_W + ' /Height ' + LOGO_H + ' /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ' + logoZ.length + ' >>\\nstream\\n' + logoZ + '\\nendstream';\nlet pdf = '%PDF-1.4\\n%\\xE2\\xE3\\xCF\\xD3\\n';\nconst pos = [];\nfor (let i = 1; i <= 9; i++) { pos[i] = pdf.length; pdf += i + ' 0 obj\\n' + objs[i] + '\\nendobj\\n'; }\nconst xref = pdf.length;\npdf += 'xref\\n0 10\\n0000000000 65535 f \\n' + pos.slice(1).map((o) => String(o).padStart(10, '0') + ' 00000 n \\n').join('') +\n  'trailer\\n<< /Size 10 /Root 1 0 R /Info 7 0 R >>\\nstartxref\\n' + xref + '\\n%%EOF';\nconst buffer = Buffer.from(pdf, 'latin1');\n\nconst nomeArquivo = 'Relatorio-bugWare-' + agoraSP.getUTCFullYear() + '-' + dois(agoraSP.getUTCMonth() + 1) + '.pdf';\nconst bin = await this.helpers.prepareBinaryData(buffer, nomeArquivo, 'application/pdf');\n\nconst corpo = '<p>Olá, equipe Comercial!</p>'\n  + '<p>Segue em anexo o <strong>relatório mensal de atendimento</strong> da bugWare referente a <strong>' + mesLabel + '</strong>, gerado automaticamente pelo chatbot de WhatsApp.</p>'\n  + '<p><strong>Em resumo:</strong> ' + conversas + ' conversa(s) atendida(s), ' + leads + ' lead(s) captado(s) (taxa de conversão de ' + taxa + '%) e ' + n(d.especialista_mes) + ' pedido(s) de contato com especialista.</p>'\n  + '<p>O PDF traz ainda a situação atual das conversas, a distribuição de leads por serviço e por mês e os 10 últimos leads. Os telefones aparecem parcialmente ocultos; os dados completos estão na tabela de leads.</p>'\n  + '<p style=\"color:#6b5b95\">Este e-mail é automático. Em caso de dúvida, fale com a equipe de tecnologia da bugWare.</p>';\n\nreturn [{ json: { assunto: 'Relatório mensal bugWare · ' + mesLabel, corpo, arquivo: nomeArquivo }, binary: { data: bin } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        980,
+        700
+      ],
+      "id": "wf06-html-mensal",
+      "name": "Code - Gerar PDF do Relatório"
+    },
+    {
+      "parameters": {
+        "fromEmail": "=TROCAR_AQUI",
+        "toEmail": "=TROCAR_AQUI",
+        "subject": "={{ $json.assunto }}",
+        "html": "={{ $json.corpo }}",
+        "options": {
+          "attachments": "data"
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "yO4kD5LKJBwnHJeH",
+          "name": "SMTP Account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1240,
+        700
+      ],
+      "id": "wf06-email",
+      "name": "Enviar Relatório Mensal ao Comercial"
+    },
+    {
+      "parameters": {
+        "content": "## Relatório mensal por e-mail (PDF anexo)\nO nó \"Code - Gerar PDF do Relatório\" monta o PDF (sem bibliotecas externas) e o e-mail leva uma mensagem curta explicando o anexo.\nPreencha remetente e destinatário no nó de e-mail (TROCAR_AQUI) e vincule a credencial SMTP.\nPara testar agora, use \"Execução manual\".",
+        "height": 120,
+        "width": 420,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        540
+      ],
+      "id": "wf06-st2",
+      "name": "Sticky Note - Relatório Mensal"
+    }
+  ],
+  "connections": {
+    "Webhook - Abrir Painel": {
+      "main": [
+        [
+          {
+            "node": "Postgres - Consultar Métricas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres - Consultar Métricas": {
+      "main": [
+        [
+          {
+            "node": "Code - Montar Página do Painel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Montar Página do Painel": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook - Devolver Painel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule - Dias 28 a 31 às 18h": {
+      "main": [
+        [
+          {
+            "node": "If - Hoje é o último dia do mês?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - Hoje é o último dia do mês?": {
+      "main": [
+        [
+          {
+            "node": "Postgres - Consultar Métricas (mensal)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Execução manual (testar o e-mail)": {
+      "main": [
+        [
+          {
+            "node": "Postgres - Consultar Métricas (mensal)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres - Consultar Métricas (mensal)": {
+      "main": [
+        [
+          {
+            "node": "Code - Gerar PDF do Relatório",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Gerar PDF do Relatório": {
+      "main": [
+        [
+          {
+            "node": "Enviar Relatório Mensal ao Comercial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

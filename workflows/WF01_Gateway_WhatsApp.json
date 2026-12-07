@@ -19,7 +19,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const body = $input.first().json.body || $input.first().json;\n\n// Ignora mensagens enviadas pelo proprio bot ou se nao for evento de mensagem\nif (!body.data || body.data.key?.fromMe) {\n  return [];\n}\n\n// Ignora mensagens de grupo\nconst remoteJid = body.data.key?.remoteJid || '';\nif (remoteJid.includes('@g.us') || remoteJid.includes('status@broadcast')) {\n  return [];\n}\n\n// Extrai texto dependendo do tipo da mensagem\nconst msgData = body.data.message || {};\nif (msgData.reactionMessage) {\n  return [];\n}\nconst text = msgData.conversation || \n             msgData.extendedTextMessage?.text || \n             msgData.buttonsResponseMessage?.selectedButtonId || \n             msgData.listResponseMessage?.singleSelectReply?.selectedRowId || \n             '';\n\nconst phone = remoteJid.split('@')[0];\nconst pushName = body.data.pushName || 'Contato';\n\nreturn [{\n  json: {\n    remoteJid: remoteJid,\n    phone: phone,\n    contactName: pushName,\n    messageText: text.trim(),\n    messageType: body.data.messageType || 'conversation',\n    timestamp: body.data.messageTimestamp || Math.floor(Date.now() / 1000),\n    isFromMe: false\n  }\n}];"
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\n\n// Ignora se nao for evento de mensagem\nif (!body.data) {\n  return [];\n}\n\n// Ignora mensagens de grupo e status\nconst remoteJid = body.data.key?.remoteJid || '';\nif (remoteJid.includes('@g.us') || remoteJid.includes('status@broadcast')) {\n  return [];\n}\n\n// Extrai texto dependendo do tipo da mensagem\nconst msgData = body.data.message || {};\nif (msgData.reactionMessage) {\n  return [];\n}\nconst text = (msgData.conversation ||\n             msgData.extendedTextMessage?.text ||\n             msgData.buttonsResponseMessage?.selectedButtonId ||\n             msgData.listResponseMessage?.singleSelectReply?.selectedRowId ||\n             '').trim();\n\nconst phone = remoteJid.split('@')[0];\n\n// Mensagem enviada pelo proprio numero (o bot ou o vendedor pelo celular).\n// So interessam os comandos do vendedor: #assumir pausa o bot nessa conversa, #devolver reativa.\nif (body.data.key?.fromMe) {\n  const cmd = text.toLowerCase().replace(/\\s+/g, '');\n  if (cmd === '#assumir' || cmd === '#devolver') {\n    return [{\n      json: {\n        comandoVendedor: cmd.slice(1),\n        remoteJid: remoteJid,\n        phone: phone,\n        contactName: 'Contato',\n        messageText: '',\n        messageType: 'comandoVendedor',\n        isFromMe: true,\n        isAudio: false,\n        audioRaw: null\n      }\n    }];\n  }\n  return [];\n}\n\nconst pushName = body.data.pushName || 'Contato';\n\nreturn [{\n  json: {\n    comandoVendedor: '',\n    remoteJid: remoteJid,\n    phone: phone,\n    contactName: pushName,\n    messageText: text,\n    messageType: body.data.messageType || 'conversation',\n    timestamp: body.data.messageTimestamp || Math.floor(Date.now() / 1000),\n    isFromMe: false,\n    isAudio: !!msgData.audioMessage,\n    audioRaw: msgData.audioMessage ? { key: body.data.key, message: body.data.message } : null\n  }\n}];"
       },
       "id": "4556dd73-2c1b-4a90-9f80-546f24f0430c",
       "name": "Code - Normalizar Dados do Contato",
@@ -35,7 +35,7 @@
         "conditions": {
           "string": [
             {
-              "value1": "={{ $json.messageText }}",
+              "value1": "={{ ($('Code - Aplicar Transcrição').isExecuted ? $('Code - Aplicar Transcrição') : $('Code - Normalizar Dados do Contato')).first().json.messageText }}",
               "operation": "isNotEmpty"
             }
           ]
@@ -68,13 +68,11 @@
       "parameters": {
         "method": "POST",
         "url": "=http://evolution_api:8080/message/sendText/bugware_atendimento",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            {
-              "name": "apikey",
-              "value": "B6D711FCDE4D4FD5936544120E713976"
-            },
             {
               "name": "Content-Type",
               "value": "application/json"
@@ -93,7 +91,13 @@
       "position": [
         1360,
         32
-      ]
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "EVOLUTION_APIKEY_CREDENTIAL",
+          "name": "Evolution API Key"
+        }
+      }
     },
     {
       "parameters": {
@@ -134,13 +138,13 @@
             {
               "id": "3ff78d9a-c2dc-4930-973a-1e5e65b9de7b",
               "name": "phone",
-              "value": "={{ $json.phone }}",
+              "value": "={{ $('Code - Normalizar Dados do Contato').first().json.phone }}",
               "type": "string"
             },
             {
               "id": "de9eecc2-3cbe-4f1c-96de-06df00012811",
               "name": "responseText",
-              "value": "Olá! No momento ainda não consigo processar áudios, imagens ou arquivos. Por favor, envie sua resposta em texto.",
+              "value": "Não consegui entender esta mensagem. 😕 Por enquanto entendo textos e áudios. Para imagens e arquivos, escreva sua dúvida em texto, por favor.",
               "type": "string"
             }
           ]
@@ -162,27 +166,17 @@
           "options": {
             "caseSensitive": true,
             "leftValue": "",
-            "typeValidation": "strict",
-            "version": 4
+            "typeValidation": "loose",
+            "version": 2
           },
           "conditions": [
             {
-              "id": "f1879b81-4053-486a-939e-590e476c0e51",
-              "leftValue": "={{ $json.etapa_atual || '' }}",
-              "rightValue": "TRANSBORDO_HUMANO",
-              "operator": {
-                "type": "string",
-                "operation": "equals",
-                "name": "filter.operator.equals"
-              }
-            },
-            {
-              "id": "7a0282fc-e9ee-4807-8052-47455a9c40b5",
-              "leftValue": "={{ ['menu', '0'].includes($('Code - Normalizar Dados do Contato').first().json.messageText.toLowerCase()) }}",
+              "id": "cond-pausa-1",
+              "leftValue": "={{ (() => { const t = String(($('Code - Aplicar Transcrição').isExecuted ? $('Code - Aplicar Transcrição') : $('Code - Normalizar Dados do Contato')).first().json.messageText || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ').trim(); const e = $json.etapa_atual || ''; const volta = ['menu', '0', 'sair']; const saudacao = ['oi', 'oie', 'ola', 'bom dia', 'boa tarde', 'boa noite', 'hello', 'hi', 'e ai', 'eai']; return (e === 'TRANSBORDO_HUMANO' && !volta.includes(t)) || (e === 'ENCERRADO' && !volta.concat(saudacao).includes(t)); })() }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
-                "operation": "false",
+                "operation": "true",
                 "singleValue": true
               }
             }
@@ -192,7 +186,7 @@
         "options": {}
       },
       "type": "n8n-nodes-base.if",
-      "typeVersion": 2.4,
+      "typeVersion": 2.2,
       "position": [
         736,
         -128
@@ -202,7 +196,7 @@
     },
     {
       "parameters": {
-        "jsCode": "return $('Code - Normalizar Dados do Contato').all();"
+        "jsCode": "// Áudio: usa o texto transcrito. Demais mensagens: payload normalizado.\nif ($('Code - Aplicar Transcrição').isExecuted) {\n  return $('Code - Aplicar Transcrição').all();\n}\nreturn $('Code - Normalizar Dados do Contato').all().map((i) => {\n  const { audioRaw, ...resto } = i.json;\n  return { json: resto };\n});"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -236,6 +230,300 @@
           "name": "Postgres account"
         }
       }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-pdf-1",
+              "leftValue": "={{ $('Execute Workflow - Chamar Triagem').isExecuted ? ($('Execute Workflow - Chamar Triagem').first().json.mediaUrl || '') : '' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1584,
+        32
+      ],
+      "id": "wf01-if-pdf",
+      "name": "If - Tem PDF para Enviar?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://evolution_api:8080/message/sendMedia/bugware_atendimento",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ number: $('Execute Workflow - Chamar Triagem').first().json.phone, mediatype: 'document', mimetype: 'application/pdf', caption: '', media: $('Execute Workflow - Chamar Triagem').first().json.mediaUrl, fileName: $('Execute Workflow - Chamar Triagem').first().json.mediaFileName || 'bugWare.pdf' }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "EVOLUTION_APIKEY_CREDENTIAL",
+          "name": "Evolution API Key"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1824,
+        -80
+      ],
+      "id": "wf01-http-pdf",
+      "name": "HTTP - Enviar PDF Evolution"
+    },
+    {
+      "parameters": {
+        "content": "## Envio de PDF (portfólio)\nDepois do texto, se o WF02 devolveu `mediaUrl`, este ramo envia o PDF pela Evolution API (`sendMedia`).\n\n• Os PDFs ficam no Google Drive; os IDs estão em constantes no Code do WF02.\n• Falha no envio do PDF não derruba o atendimento (onError: continuar).\n• Credencial: Header Auth \"Evolution API Key\" (header `apikey`), criada no n8n — a chave não fica no JSON.",
+        "height": 260,
+        "width": 420,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        -400
+      ],
+      "id": "wf01-st-pdf",
+      "name": "Sticky Note - Envio de PDF"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-audio-1",
+              "leftValue": "={{ $json.isAudio }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        208,
+        336
+      ],
+      "id": "wf01-if-audio",
+      "name": "If - É Áudio?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://evolution_api:8080/chat/getBase64FromMediaMessage/bugware_atendimento",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: $json.audioRaw, convertToMp4: false }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "EVOLUTION_APIKEY_CREDENTIAL",
+          "name": "Evolution API Key"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        432,
+        336
+      ],
+      "id": "wf01-http-baixar-audio",
+      "name": "HTTP - Baixar Áudio Evolution"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ contents: [{ parts: [ { text: 'Transcreva fielmente este áudio em português do Brasil. Responda somente com a transcrição, sem comentários.' }, { inline_data: { mime_type: String($json.mimetype || 'audio/ogg').split(';')[0], data: $json.base64 } } ] }] }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "GEMINI_CREDENTIAL",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        656,
+        336
+      ],
+      "id": "wf01-http-transcrever",
+      "name": "HTTP - Transcrever Áudio Gemini"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Junta o texto transcrito ao contato. Se a transcrição falhar, o texto fica vazio e o fluxo responde 'mensagem não suportada'.\nconst base = $('Code - Normalizar Dados do Contato').first().json;\nconst r = $input.first().json || {};\nconst texto = (r.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join(' ').trim();\nconst { audioRaw, ...resto } = base;\nreturn [{ json: { ...resto, messageText: texto, messageType: 'audioMessage', transcrito: texto !== '' } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        336
+      ],
+      "id": "wf01-code-aplicar",
+      "name": "Code - Aplicar Transcrição"
+    },
+    {
+      "parameters": {
+        "content": "## Áudios (Gemini)\nSe a mensagem é um áudio: baixa o arquivo na Evolution (base64), o Gemini transcreve, e o texto segue o fluxo normal, como se o cliente tivesse digitado.\n\n• Credencial do Gemini: a mesma do WF04 (Google Gemini(PaLM) Api).\n• Se o download ou a transcrição falharem, o cliente recebe a mensagem de 'não consegui entender' e pode escrever.",
+        "height": 220,
+        "width": 520,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        440
+      ],
+      "id": "wf01-st-audio",
+      "name": "Sticky Note - Áudios"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-cmd-1",
+              "leftValue": "={{ $json.comandoVendedor }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        208,
+        -352
+      ],
+      "id": "wf01-if-cmd",
+      "name": "If - Comando do Vendedor?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO public.conversas_sessao (telefone, nome_contato, etapa_atual, dados_temporarios, atualizado_em)\nVALUES ($1, 'Contato', $2, '{}'::jsonb, NOW())\nON CONFLICT (telefone) DO UPDATE SET etapa_atual = EXCLUDED.etapa_atual, atualizado_em = NOW();",
+        "options": {
+          "queryReplacement": "={{ [$json.phone, $json.comandoVendedor === 'assumir' ? 'TRANSBORDO_HUMANO' : 'INICIO'] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "JKD7r9c2njl4YG8D",
+          "name": "Postgres account"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        432,
+        -352
+      ],
+      "id": "wf01-pg-cmd",
+      "name": "Postgres - Aplicar Comando do Vendedor"
+    },
+    {
+      "parameters": {
+        "content": "## Vendedor assume a conversa\nO vendedor digita **#assumir** no chat do cliente (pelo WhatsApp do número do bot): o bot fica em silêncio nessa conversa. **#devolver** reativa o bot (volta ao menu).\n\nO cliente também pode pausar o bot sozinho: opção 4 (especialista) ou SAIR.",
+        "height": 200,
+        "width": 520,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        -600
+      ],
+      "id": "wf01-st-cmd",
+      "name": "Sticky Note - Vendedor Assume"
     }
   ],
   "pinData": {},
@@ -255,7 +543,7 @@
       "main": [
         [
           {
-            "node": "If - Mensagem Valida",
+            "node": "If - Comando do Vendedor?",
             "type": "main",
             "index": 0
           }
@@ -266,7 +554,7 @@
       "main": [
         [
           {
-            "node": "Postgres Vitrine",
+            "node": "Code - Restaurar Payload Gateway",
             "type": "main",
             "index": 0
           }
@@ -307,7 +595,7 @@
         [],
         [
           {
-            "node": "Code - Restaurar Payload Gateway",
+            "node": "If - Mensagem Valida",
             "type": "main",
             "index": 0
           }
@@ -330,6 +618,98 @@
         [
           {
             "node": "If - Em Atendimento Humano",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP - Enviar Mensagem Evolution": {
+      "main": [
+        [
+          {
+            "node": "If - Tem PDF para Enviar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - Tem PDF para Enviar?": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Enviar PDF Evolution",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "If - É Áudio?": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Baixar Áudio Evolution",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Postgres Vitrine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP - Baixar Áudio Evolution": {
+      "main": [
+        [
+          {
+            "node": "HTTP - Transcrever Áudio Gemini",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP - Transcrever Áudio Gemini": {
+      "main": [
+        [
+          {
+            "node": "Code - Aplicar Transcrição",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - Aplicar Transcrição": {
+      "main": [
+        [
+          {
+            "node": "Postgres Vitrine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - Comando do Vendedor?": {
+      "main": [
+        [
+          {
+            "node": "Postgres - Aplicar Comando do Vendedor",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "If - É Áudio?",
             "type": "main",
             "index": 0
           }
