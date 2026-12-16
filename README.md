@@ -1,4 +1,4 @@
-# Vitrine 05 — Bugware Comercial
+# Vitrine 05 - bugWare Comercial
 
 ## Automação de Atendimento e Triagem Comercial via n8n
 
